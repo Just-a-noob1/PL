@@ -132,93 +132,121 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
 
 
 /* Unqualified %code blocks.  */
-#line 9 "tagbis.y"
+#line 13 "tagbis.y"
 
-/* tagbis.y - Yacc file for the Tagbis programming language
-   Each rule below is one production from the Tagbis CFG. */
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 
 int yylex(void);
 void yyerror(const char *msg);
 
-int line_no  = 1;   /* line being processed (kept by the lexer)  */
-int line_err = 0;   /* 1 = this line already reported an error   */
-int seen_sugod = 0, seen_tapos = 0;   /* set by the lexer           */
+int line_no = 1;      /* the line being read (counted by the lexer)      */
+int error_line = 0;   /* the line of the last error: one error per line  */
+int seen_sugod = 0;   /* 1 after the lexer has read sugod                */
+int seen_tapos = 0;   /* 1 after the lexer has read tapos                */
 
-/* ---- variable table: name, type, value ---- */
+/* the variable table: at most 256 variables, each with a name and a value */
 #define MAX_VARS 256
 static char *var_name[MAX_VARS];
 static Value var_value[MAX_VARS];
-static int   var_count = 0;
+static int var_count = 0;
 
+/* every error: prints LINE n: Sayop (message), but only the first error of a line */
+static void report(const char *message) {
+    if (error_line == line_no) return;
+    printf("LINE %d: Sayop (%s)\n", line_no, message);
+    error_line = line_no;
+}
+
+/* an error about a variable: the %s in format is replaced by the variable's name */
+static void report_name(const char *format, const char *name) {
+    char message[100];
+    snprintf(message, sizeof message, format, name);
+    report(message);
+}
+
+/* lexical error: called by the lexer (tagbis.l) */
+void lex_error(const char *message) {
+    report(message);
+}
+
+/* the position of a variable in the table, or -1 if there is none */
 static int find_var(const char *name) {
-    int i;
-    for (i = 0; i < var_count; i++)
+    for (int i = 0; i < var_count; i++)
         if (strcmp(var_name[i], name) == 0) return i;
     return -1;
 }
 
-/* print an error once per line, then mark the line as failed */
-static void report(const char *fmt, const char *arg) {
-    if (line_err) return;
-    printf("LINE %d: Sayop (", line_no);
-    printf(fmt, arg);
-    printf(")\n");
-    line_err = 1;
+/* a number value */
+static Value make_num(int n) {
+    Value v = { 0, n };                    /* is_char = 0 */
+    return v;
 }
 
-void lex_error(const char *msg) { report("%s", msg); }
+/* a character value: n holds the character's code */
+static Value make_char(char c) {
+    Value v = { 1, (unsigned char)c };     /* is_char = 1 */
+    return v;
+}
 
-static Value make_num(long n)  { Value v; v.is_char = 0; v.n = n; return v; }
-static Value make_char(char c) { Value v; v.is_char = 1; v.n = (unsigned char)c; return v; }
-
+/* execution: print a value (a character as itself), unless this line had an error */
 static void show(Value v) {
-    if (line_err) return;
-    if (v.is_char) printf("%c\n", (char)v.n);
-    else           printf("%ld\n", v.n);
+    if (error_line == line_no) return;
+    if (v.is_char) printf("%c\n", v.n);
+    else           printf("%d\n", v.n);
 }
 
-/* + - * / work on integers only */
+/* semantic error: a variable must be declared before it is used */
+static Value lookup(const char *name) {
+    int i = find_var(name);
+    if (i >= 0) return var_value[i];
+    report_name("Undeclared variable %s", name);
+    return make_num(0);
+}
+
+/* + - * / : semantic error for characters; execution errors for division by zero and overflow */
 static Value arith(Value a, char op, Value b) {
-    if (a.is_char || b.is_char) {
-        report("%s", "Cannot do arithmetic with a character");
-        return make_num(0);
-    }
-    switch (op) {
-        case '+': return make_num(a.n + b.n);
-        case '-': return make_num(a.n - b.n);
-        case '*': return make_num(a.n * b.n);
-        default:
-            if (b.n == 0) { report("%s", "Division by zero"); return make_num(0); }
-            return make_num(a.n / b.n);      /* C rounds toward zero: 7 / 2 = 3 */
-    }
+    long long result;   /* 64 bits, so the true result always fits before the range check */
+    if (a.is_char || b.is_char) { report("Cannot do arithmetic with a character"); return make_num(0); }
+    if (op == '/' && b.n == 0)  { report("Division by zero"); return make_num(0); }
+    if (op == '+')      result = (long long)a.n + b.n;
+    else if (op == '-') result = (long long)a.n - b.n;
+    else if (op == '*') result = (long long)a.n * b.n;
+    else                result = (long long)a.n / b.n;   /* C rounds toward zero: 7 / 2 = 3 */
+    if (result < INT_MIN || result > INT_MAX) { report("Number too big"); return make_num(0); }
+    return make_num((int)result);
 }
 
+/* himo: semantic checks (the name must be new, the table must have room), then store it */
 static void declare(char *name, Value v) {
-    if (line_err) return;
-    if (find_var(name) >= 0)         { report("%s already declared", name); return; }
-    if (var_count >= MAX_VARS)       { report("%s", "Too many variables"); return; }
-    var_name[var_count]  = name;
-    var_value[var_count] = v;
-    var_count++;
-}
-
-static void assign(char *name, Value v) {
-    int i;
-    if (line_err) return;
-    i = find_var(name);
-    if (i < 0) { report("Undeclared variable %s", name); return; }
-    if (var_value[i].is_char != v.is_char) {
-        report(var_value[i].is_char ? "%s holds a character, not a number"
-                                    : "%s holds a number, not a character", name);
-        return;
+    if (error_line == line_no) return;
+    if (find_var(name) >= 0)
+        report_name("%s already declared", name);
+    else if (var_count >= MAX_VARS)
+        report("Too many variables");
+    else {
+        var_name[var_count] = name;
+        var_value[var_count] = v;
+        var_count++;
     }
-    var_value[i] = v;
 }
 
-#line 222 "tagbis.tab.c"
+/* =: semantic checks (the variable must exist and keep its type), then change it */
+static void assign(char *name, Value v) {
+    int i = find_var(name);
+    if (error_line == line_no) return;
+    if (i < 0)
+        report_name("Undeclared variable %s", name);
+    else if (var_value[i].is_char && !v.is_char)
+        report_name("%s holds a character, not a number", name);
+    else if (!var_value[i].is_char && v.is_char)
+        report_name("%s holds a number, not a character", name);
+    else
+        var_value[i] = v;
+}
+
+#line 250 "tagbis.tab.c"
 
 #ifdef short
 # undef short
@@ -619,10 +647,10 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_uint8 yyrline[] =
 {
-       0,   117,   117,   121,   122,   127,   128,   133,   134,   135,
-     140,   141,   142,   143,   149,   150,   156,   157,   162,   167,
-     171,   172,   177,   178,   179,   184,   185,   186,   191,   192,
-     198
+       0,   148,   148,   153,   154,   159,   160,   165,   166,   167,
+     172,   173,   174,   175,   181,   182,   187,   188,   193,   198,
+     199,   200,   205,   206,   207,   212,   213,   214,   219,   220,
+     221
 };
 #endif
 
@@ -1212,128 +1240,116 @@ yyreduce:
   YY_REDUCE_PRINT (yyn);
   switch (yyn)
     {
-  case 7: /* line: statement NEWLINE  */
-#line 133 "tagbis.y"
-                                 { line_err = 0; }
-#line 1219 "tagbis.tab.c"
-    break;
-
   case 9: /* line: error NEWLINE  */
-#line 135 "tagbis.y"
-                                 { yyerrok; line_err = 0; }
-#line 1225 "tagbis.tab.c"
+#line 167 "tagbis.y"
+                                 { yyerrok; }
+#line 1247 "tagbis.tab.c"
     break;
 
   case 13: /* statement: expression  */
-#line 143 "tagbis.y"
+#line 175 "tagbis.y"
                                  { show((yyvsp[0].val)); }
-#line 1231 "tagbis.tab.c"
+#line 1253 "tagbis.tab.c"
     break;
 
   case 14: /* var_declaration: HIMO ID ASSIGN expression  */
-#line 149 "tagbis.y"
+#line 181 "tagbis.y"
                                  { declare((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1237 "tagbis.tab.c"
+#line 1259 "tagbis.tab.c"
     break;
 
   case 15: /* var_declaration: HIMO ID ASSIGN CHAR_LIT  */
-#line 150 "tagbis.y"
+#line 182 "tagbis.y"
                                  { declare((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1243 "tagbis.tab.c"
+#line 1265 "tagbis.tab.c"
     break;
 
   case 16: /* assignment: ID ASSIGN expression  */
-#line 156 "tagbis.y"
+#line 187 "tagbis.y"
                                  { assign((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1249 "tagbis.tab.c"
+#line 1271 "tagbis.tab.c"
     break;
 
   case 17: /* assignment: ID ASSIGN CHAR_LIT  */
-#line 157 "tagbis.y"
+#line 188 "tagbis.y"
                                  { assign((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1255 "tagbis.tab.c"
+#line 1277 "tagbis.tab.c"
     break;
 
   case 19: /* print_value: STRING  */
-#line 168 "tagbis.y"
-        {   /* show the text without its quotes */
-            if (!line_err) printf("%.*s\n", (int)strlen((yyvsp[0].str)) - 2, (yyvsp[0].str) + 1);
-        }
-#line 1263 "tagbis.tab.c"
+#line 198 "tagbis.y"
+                                 { printf("%s\n", (yyvsp[0].str)); }
+#line 1283 "tagbis.tab.c"
     break;
 
   case 20: /* print_value: CHAR_LIT  */
-#line 171 "tagbis.y"
+#line 199 "tagbis.y"
                                  { show(make_char((yyvsp[0].ch))); }
-#line 1269 "tagbis.tab.c"
+#line 1289 "tagbis.tab.c"
     break;
 
   case 21: /* print_value: expression  */
-#line 172 "tagbis.y"
+#line 200 "tagbis.y"
                                  { show((yyvsp[0].val)); }
-#line 1275 "tagbis.tab.c"
+#line 1295 "tagbis.tab.c"
     break;
 
   case 22: /* expression: expression PLUS term  */
-#line 177 "tagbis.y"
+#line 205 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '+', (yyvsp[0].val)); }
-#line 1281 "tagbis.tab.c"
+#line 1301 "tagbis.tab.c"
     break;
 
   case 23: /* expression: expression MINUS term  */
-#line 178 "tagbis.y"
+#line 206 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '-', (yyvsp[0].val)); }
-#line 1287 "tagbis.tab.c"
+#line 1307 "tagbis.tab.c"
     break;
 
   case 24: /* expression: term  */
-#line 179 "tagbis.y"
+#line 207 "tagbis.y"
                                  { (yyval.val) = (yyvsp[0].val); }
-#line 1293 "tagbis.tab.c"
+#line 1313 "tagbis.tab.c"
     break;
 
   case 25: /* term: term MUL factor  */
-#line 184 "tagbis.y"
+#line 212 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '*', (yyvsp[0].val)); }
-#line 1299 "tagbis.tab.c"
+#line 1319 "tagbis.tab.c"
     break;
 
   case 26: /* term: term DIV factor  */
-#line 185 "tagbis.y"
+#line 213 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '/', (yyvsp[0].val)); }
-#line 1305 "tagbis.tab.c"
+#line 1325 "tagbis.tab.c"
     break;
 
   case 27: /* term: factor  */
-#line 186 "tagbis.y"
+#line 214 "tagbis.y"
                                  { (yyval.val) = (yyvsp[0].val); }
-#line 1311 "tagbis.tab.c"
+#line 1331 "tagbis.tab.c"
     break;
 
   case 28: /* factor: NUM  */
-#line 191 "tagbis.y"
+#line 219 "tagbis.y"
                                  { (yyval.val) = make_num((yyvsp[0].num)); }
-#line 1317 "tagbis.tab.c"
+#line 1337 "tagbis.tab.c"
     break;
 
   case 29: /* factor: ID  */
-#line 193 "tagbis.y"
-        {
-            int i = find_var((yyvsp[0].str));
-            if (i < 0) { report("Undeclared variable %s", (yyvsp[0].str)); (yyval.val) = make_num(0); }
-            else       { (yyval.val) = var_value[i]; }
-        }
-#line 1327 "tagbis.tab.c"
+#line 220 "tagbis.y"
+                                 { (yyval.val) = lookup((yyvsp[0].str)); }
+#line 1343 "tagbis.tab.c"
     break;
 
   case 30: /* factor: LPAREN expression RPAREN  */
-#line 198 "tagbis.y"
+#line 221 "tagbis.y"
                                  { (yyval.val) = (yyvsp[-1].val); }
-#line 1333 "tagbis.tab.c"
+#line 1349 "tagbis.tab.c"
     break;
 
 
-#line 1337 "tagbis.tab.c"
+#line 1353 "tagbis.tab.c"
 
       default: break;
     }
@@ -1526,19 +1542,18 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 201 "tagbis.y"
+#line 224 "tagbis.y"
 
 
-extern int yychar;
-
+/* syntax error: Bison calls this; its own message is not used, I choose a clearer one */
 void yyerror(const char *msg) {
-    (void)msg;
-    if (!seen_sugod)       report("%s", "Program must start with sugod");
-    else if (seen_tapos)   report("%s", "Code after tapos");
-    else if (yychar == 0)  report("%s", "Missing tapos");      /* reached end of file */
-    else                   report("%s", "Invalid syntax");
+    if (!seen_sugod)      report("Program must start with sugod");
+    else if (seen_tapos)  report("Code after tapos");
+    else if (yychar == 0) report("Missing tapos");       /* yychar 0 means end of file */
+    else                  report("Invalid syntax");
 }
 
+/* start the parser; it reads the program from the keyboard or from a file given with < */
 int main(void) {
     yyparse();
     return 0;

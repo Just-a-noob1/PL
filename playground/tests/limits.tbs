@@ -1,0 +1,11 @@
+sugod
+ipakita 2147483647
+ipakita 2147483648
+ipakita 46340 * 46340
+ipakita 46341 * 46341
+ipakita (0 - 2147483647 - 1) / (0 - 1)
+ipakita 7 / (0 - 2)
+ipakita 10 - 3 - 2
+ipakita 8 / 2 / 2
+ipakita 2 + 3 * 4
+tapos

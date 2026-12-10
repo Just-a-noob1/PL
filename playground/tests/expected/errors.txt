@@ -1,0 +1,14 @@
+Z
+LINE 5: Sayop (Undeclared variable luna)
+LINE 6: Sayop (Cannot do arithmetic with a character)
+LINE 7: Sayop (x holds a number, not a character)
+LINE 8: Sayop (c holds a character, not a number)
+LINE 9: Sayop (x already declared)
+LINE 10: Sayop (A character literal holds exactly one character)
+LINE 11: Sayop (A character literal holds exactly one character)
+LINE 12: Sayop (Decimals not allowed)
+LINE 13: Sayop (Division by zero)
+LINE 14: Sayop (Invalid Character)
+LINE 15: Sayop (Missing closing ")
+LINE 16: Sayop (Invalid syntax)
+14

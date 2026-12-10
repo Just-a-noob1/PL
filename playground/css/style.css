@@ -1,0 +1,90 @@
+/* style.css - the look of the Tagbis page (light theme only).
+   Phase: none (screen only).
+   CFG rules: none. */
+
+/* page basics */
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f6fb; color: #141a2b; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+pre, code, textarea, #output { font-family: Consolas, "Courier New", monospace; }
+button, select { font: inherit; cursor: pointer; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+.note { color: #8b93a7; font-size: 13px; }
+
+/* header: title, Examples menu, Clear and Run */
+header { background: #0038a8; color: white; border-bottom: 4px solid #ce1126; }
+.header-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; padding-bottom: 14px; }
+.brand { margin-right: auto; }
+.brand h1 { margin: 0; font-size: 26px; }
+.brand p { margin: 0; font-size: 13px; opacity: 0.85; }
+header select, header button { padding: 8px 14px; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 8px; background: transparent; color: white; font-weight: 600; }
+header select option { color: #141a2b; }
+header .run { background: #fcd116; border-color: #fcd116; color: #141a2b; }
+
+/* phase strip: five boxes; a box turns red when its phase found an error */
+.phases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0 16px; padding: 0; list-style: none; }
+.phases li { background: white; border: 1px solid #dde2ee; border-radius: 10px; padding: 10px 12px; }
+.phases b { display: block; font-size: 13px; color: #5b6478; }
+.phases .count { display: block; font-size: 24px; font-weight: 700; }
+.phases small { color: #8b93a7; }
+.phases li.bad { background: #fdecee; border-color: #ce1126; }
+.phases li.bad .count { color: #ce1126; }
+
+/* the two panels side by side: code and output */
+.panels { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+.panel { background: white; border: 1px solid #dde2ee; border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+.panel h2 { margin: 0; padding: 8px 14px; font-size: 13px; text-transform: uppercase; color: #5b6478; background: #f4f6fb; border-bottom: 1px solid #dde2ee; }
+
+/* editor: line numbers next to a plain textarea (both need the same font size, line height and padding) */
+.editor { display: flex; height: 420px; }
+#gutter, #code { margin: 0; padding: 12px; font-size: 14px; line-height: 22px; }
+#gutter { width: 50px; padding-bottom: 40px; overflow: hidden; text-align: right; color: #9aa2b6; background: #f1f4fa; border-right: 1px solid #dde2ee; }
+#code { flex: 1; border: 0; outline: none; resize: none; white-space: pre; overflow: auto; }
+
+/* output panel: printed lines, and errors in red */
+#output { height: 420px; overflow: auto; padding: 12px 14px; font-size: 14px; line-height: 22px; }
+#output div { min-height: 22px; white-space: pre-wrap; }
+#output .error { color: #ce1126; background: #fdecee; border-left: 3px solid #ce1126; padding-left: 8px; }
+
+/* tabs */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px 0; background: #f4f6fb; border-bottom: 1px solid #dde2ee; }
+.tab { padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #5b6478; font-weight: 600; }
+.tab.active { color: #0038a8; border-bottom-color: #0038a8; background: white; }
+.tab-panel { padding: 14px; max-height: 500px; overflow: auto; }
+#downloadButton { padding: 6px 12px; border: 1px solid #c3cbe0; border-radius: 8px; background: #f4f6fb; font-weight: 600; }
+#outputSText { padding: 12px; background: #fbfcfe; border: 1px solid #dde2ee; border-radius: 8px; }
+
+/* tables in the tabs */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { padding: 6px 10px; text-align: left; font-size: 12px; text-transform: uppercase; color: #5b6478; border-bottom: 2px solid #c3cbe0; }
+td { padding: 6px 10px; vertical-align: top; border-bottom: 1px solid #dde2ee; }
+td code { white-space: pre; }
+
+/* Tokens tab: one small box per token */
+.chip { display: inline-block; margin: 2px; padding: 1px 7px; border: 1px solid #dde2ee; border-radius: 5px; background: #f4f6fb; font: 700 12px Consolas, monospace; }
+.chip small { font-weight: 400; color: #5b6478; white-space: pre; }
+.chip.BAD, .chip.BAD small { background: #ce1126; border-color: #ce1126; color: white; }
+
+/* Binary / Hex tab: one coloured box per field of the instruction */
+.field { display: inline-block; margin: 1px; padding: 2px 6px; border-radius: 5px; text-align: center; font: 13px Consolas, monospace; }
+.field small { display: block; font-size: 10px; text-transform: uppercase; color: #5b6478; }
+.opcode { background: #dbe5ff; }
+.rs { background: #fff1b8; }
+.rt { background: #d7f3e6; }
+.rd { background: #fde0e3; }
+.shamt { background: #ececf1; }
+.funct { background: #ead9fb; }
+.immediate { background: #d8f0fb; }
+
+/* cheat sheet and footer */
+.cheat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.card { background: white; border: 1px solid #dde2ee; border-top: 3px solid #0038a8; border-radius: 10px; padding: 12px 14px; }
+.card h3 { margin: 0 0 6px; font-size: 14px; }
+.card pre { margin: 0; padding: 8px; background: #fbfcfe; border: 1px solid #dde2ee; border-radius: 6px; }
+.card p { margin: 6px 0 0; font-size: 13px; color: #5b6478; }
+footer { padding: 24px 0; text-align: center; color: #5b6478; font-size: 13px; }
+
+/* small screens: one column */
+@media (max-width: 800px) {
+  .panels, .cheat { grid-template-columns: 1fr; }
+  .phases { grid-template-columns: repeat(2, 1fr); }
+}

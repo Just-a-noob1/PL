@@ -1,0 +1,9 @@
+2147483647
+LINE 3: Sayop (Number too big)
+2147395600
+LINE 5: Sayop (Number too big)
+LINE 6: Sayop (Number too big)
+-3
+5
+2
+14

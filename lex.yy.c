@@ -468,24 +468,27 @@ int yy_flex_debug = 0;
 #define YY_RESTORE_YY_MORE_OFFSET
 char *yytext;
 #line 1 "tagbis.l"
-#line 2 "tagbis.l"
-/* tagbis.l - Lex file for the Tagbis programming language
-   Turns characters into the CAPS tokens used by the grammar.
-   Matches "Production for string literals", "character literals",
-   "identifiers and integers" and "letters, digits and newline". */
-#include <stdio.h>
+/* tagbis.l - the Tagbis lexer: turns the characters of a program into tokens for the parser.
+   Phase 1: lexical analysis (lexical errors are reported here).
+   CFG rules: <newline>, keywords, <integer>, <identifier>, <string_literal>, <character_literal>, operators. */
+#line 5 "tagbis.l"
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "tagbis.tab.h"
 
-extern int line_no;                  /* line of the current token        */
-extern void lex_error(const char *msg);
-extern int seen_sugod, seen_tapos;   /* used for clearer error messages  */
-static int pending_nl = 0;           /* move to the next line on next token */
+extern int line_no;                    /* the line being read (defined in tagbis.y)  */
+extern int seen_sugod, seen_tapos;     /* used by yyerror for clearer messages        */
+void lex_error(const char *message);   /* prints a lexical error (defined in tagbis.y) */
 
+/* Bison reads one token ahead, so I count a new line only when the next token
+   arrives; otherwise error line numbers would be one too high.
+   pending_nl = 1 means: a newline was read, move to the next line at the next token. */
+static int pending_nl = 0;
 #define YY_USER_ACTION if (pending_nl) { line_no++; pending_nl = 0; }
-#line 487 "lex.yy.c"
-#line 488 "lex.yy.c"
+#line 489 "lex.yy.c"
+#define YY_NO_INPUT 1
+#line 491 "lex.yy.c"
 
 #define INITIAL 0
 
@@ -545,8 +548,6 @@ extern int yywrap ( void );
 #endif
 
 #ifndef YY_NO_UNPUT
-    
-    static void yyunput ( int c, char *buf_ptr  );
     
 #endif
 
@@ -702,10 +703,12 @@ YY_DECL
 		}
 
 	{
-#line 21 "tagbis.l"
+#line 23 "tagbis.l"
 
 
-#line 708 "lex.yy.c"
+#line 26 "tagbis.l"
+    /* spaces, tabs and \r (Windows line endings) only separate tokens */
+#line 711 "lex.yy.c"
 
 	while ( /*CONSTCOND*/1 )		/* loops until end-of-file is reached */
 		{
@@ -764,116 +767,134 @@ do_action:	/* This label is used only to access EOF actions. */
 
 case 1:
 YY_RULE_SETUP
-#line 23 "tagbis.l"
-;   /* spaces and tabs are skipped */
+#line 27 "tagbis.l"
+;
 	YY_BREAK
+/* <newline> */
 case 2:
 /* rule 2 can match eol */
 YY_RULE_SETUP
-#line 25 "tagbis.l"
+#line 30 "tagbis.l"
 { pending_nl = 1; return NEWLINE; }
 	YY_BREAK
+/* keywords. Flex always takes the longest match; when two rules match the same
+       text, the first rule wins. So "sugod" is a keyword, but "sugodx" is a name. */
 case 3:
 YY_RULE_SETUP
-#line 27 "tagbis.l"
+#line 34 "tagbis.l"
 { seen_sugod = 1; return SUGOD; }
 	YY_BREAK
 case 4:
 YY_RULE_SETUP
-#line 28 "tagbis.l"
+#line 35 "tagbis.l"
 { seen_tapos = 1; return TAPOS; }
 	YY_BREAK
 case 5:
 YY_RULE_SETUP
-#line 29 "tagbis.l"
+#line 36 "tagbis.l"
 { return HIMO; }
 	YY_BREAK
 case 6:
 YY_RULE_SETUP
-#line 30 "tagbis.l"
+#line 37 "tagbis.l"
 { return IPAKITA; }
 	YY_BREAK
+/* a number with a decimal point, like 3.5: Tagbis has whole numbers only */
 case 7:
 YY_RULE_SETUP
-#line 32 "tagbis.l"
+#line 40 "tagbis.l"
 { lex_error("Decimals not allowed"); return BAD; }
 	YY_BREAK
+/* <integer> -> one or more digits; it must fit in 32 bits (INT_MAX = 2147483647) */
 case 8:
 YY_RULE_SETUP
-#line 33 "tagbis.l"
-{ yylval.num = atol(yytext); return NUM; }
+#line 43 "tagbis.l"
+{
+                            long long value = atoll(yytext);
+                            if (yyleng > 10 || value > INT_MAX) { lex_error("Number too big"); return BAD; }
+                            yylval.num = (int)value;
+                            return NUM;
+                        }
 	YY_BREAK
+/* <identifier> -> a letter, then letters or digits */
 case 9:
 YY_RULE_SETUP
-#line 34 "tagbis.l"
+#line 51 "tagbis.l"
 { yylval.str = strdup(yytext); return ID; }
 	YY_BREAK
+/* <string_literal> -> " any characters except " and newline "
+       The two quote marks are removed here, so the parser can print the text as it is. */
 case 10:
 YY_RULE_SETUP
-#line 36 "tagbis.l"
-{ yylval.str = strdup(yytext); return STRING; }
+#line 55 "tagbis.l"
+{ yylval.str = strdup(yytext + 1); yylval.str[yyleng - 2] = '\0'; return STRING; }
 	YY_BREAK
+/* a string with no closing quote on its line */
 case 11:
 YY_RULE_SETUP
-#line 37 "tagbis.l"
+#line 58 "tagbis.l"
 { lex_error("Missing closing \""); return BAD; }
 	YY_BREAK
+/* <character_literal> -> ' exactly one character (not ' and not newline) ' */
 case 12:
 YY_RULE_SETUP
-#line 39 "tagbis.l"
+#line 61 "tagbis.l"
 { yylval.ch = yytext[1]; return CHAR_LIT; }
 	YY_BREAK
+/* '' or 'AB' or a ' with no closing quote */
 case 13:
 YY_RULE_SETUP
-#line 40 "tagbis.l"
+#line 64 "tagbis.l"
 { lex_error("A character literal holds exactly one character"); return BAD; }
 	YY_BREAK
+/* operators and parentheses used by <assignment>, <expression>, <term> and <factor> */
 case 14:
 YY_RULE_SETUP
-#line 42 "tagbis.l"
+#line 67 "tagbis.l"
 { return ASSIGN; }
 	YY_BREAK
 case 15:
 YY_RULE_SETUP
-#line 43 "tagbis.l"
+#line 68 "tagbis.l"
 { return PLUS; }
 	YY_BREAK
 case 16:
 YY_RULE_SETUP
-#line 44 "tagbis.l"
+#line 69 "tagbis.l"
 { return MINUS; }
 	YY_BREAK
 case 17:
 YY_RULE_SETUP
-#line 45 "tagbis.l"
+#line 70 "tagbis.l"
 { return MUL; }
 	YY_BREAK
 case 18:
 YY_RULE_SETUP
-#line 46 "tagbis.l"
+#line 71 "tagbis.l"
 { return DIV; }
 	YY_BREAK
 case 19:
 YY_RULE_SETUP
-#line 47 "tagbis.l"
+#line 72 "tagbis.l"
 { return LPAREN; }
 	YY_BREAK
 case 20:
 YY_RULE_SETUP
-#line 48 "tagbis.l"
+#line 73 "tagbis.l"
 { return RPAREN; }
 	YY_BREAK
+/* any other character is not part of Tagbis */
 case 21:
 YY_RULE_SETUP
-#line 50 "tagbis.l"
+#line 76 "tagbis.l"
 { lex_error("Invalid Character"); return BAD; }
 	YY_BREAK
 case 22:
 YY_RULE_SETUP
-#line 52 "tagbis.l"
+#line 78 "tagbis.l"
 ECHO;
 	YY_BREAK
-#line 876 "lex.yy.c"
+#line 897 "lex.yy.c"
 case YY_STATE_EOF(INITIAL):
 	yyterminate();
 
@@ -1208,43 +1229,6 @@ static int yy_get_next_buffer (void)
 }
 
 #ifndef YY_NO_UNPUT
-
-    static void yyunput (int c, char * yy_bp )
-{
-	char *yy_cp;
-    
-    yy_cp = (yy_c_buf_p);
-
-	/* undo effects of setting up yytext */
-	*yy_cp = (yy_hold_char);
-
-	if ( yy_cp < YY_CURRENT_BUFFER_LVALUE->yy_ch_buf + 2 )
-		{ /* need to shift things up to make room */
-		/* +2 for EOB chars. */
-		int number_to_move = (yy_n_chars) + 2;
-		char *dest = &YY_CURRENT_BUFFER_LVALUE->yy_ch_buf[
-					YY_CURRENT_BUFFER_LVALUE->yy_buf_size + 2];
-		char *source =
-				&YY_CURRENT_BUFFER_LVALUE->yy_ch_buf[number_to_move];
-
-		while ( source > YY_CURRENT_BUFFER_LVALUE->yy_ch_buf )
-			*--dest = *--source;
-
-		yy_cp += (int) (dest - source);
-		yy_bp += (int) (dest - source);
-		YY_CURRENT_BUFFER_LVALUE->yy_n_chars =
-			(yy_n_chars) = (int) YY_CURRENT_BUFFER_LVALUE->yy_buf_size;
-
-		if ( yy_cp < YY_CURRENT_BUFFER_LVALUE->yy_ch_buf + 2 )
-			YY_FATAL_ERROR( "flex scanner push-back overflow" );
-		}
-
-	*--yy_cp = (char) c;
-
-	(yytext_ptr) = yy_bp;
-	(yy_hold_char) = *yy_cp;
-	(yy_c_buf_p) = yy_cp;
-}
 
 #endif
 
@@ -1878,6 +1862,6 @@ void yyfree (void * ptr )
 
 #define YYTABLES_NAME "yytables"
 
-#line 52 "tagbis.l"
+#line 78 "tagbis.l"
 
 

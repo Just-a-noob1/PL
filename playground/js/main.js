@@ -1,70 +1,96 @@
-/* =====================================================================
-   main.js — starts the app: creates the editor, wires every button
-   and event, loads the saved code (or the sample program) and runs it.
-   Loaded last; needs engine.js, examples.js, editor.js and ui.js.
-   ===================================================================== */
+// main.js - starts the page: connects the editor, the buttons and the tabs to the interpreter.
+// Phase: none (screen only); Run calls runProgram, which does phases 1 to 5.
+// CFG rules: none.
 
-(function (app, Tagbis) {
-  "use strict";
+const STORAGE_KEY = "tagbis.code";
+const codeBox = document.getElementById("code");
+const gutter = document.getElementById("gutter");
+let lastResult = null;   // the result of the last run (Download output.s uses it)
 
-  var CODE_KEY = "tagbis.code";
-  var ui = app.ui;
+// runs the code in the editor and shows the result
+function run() {
+  lastResult = runProgram(codeBox.value);
+  showResult(lastResult);
+}
 
-  function byId(id) {
-    return document.getElementById(id);
+// writes the line numbers next to the editor
+function showLineNumbers() {
+  const lineCount = codeBox.value.split("\n").length;
+  let numbers = "";
+  for (let i = 1; i <= lineCount; i++) numbers += i + "\n";
+  gutter.textContent = numbers;
+}
+
+// keeps the code in the browser, so it is still there next time
+function saveCode() {
+  try { localStorage.setItem(STORAGE_KEY, codeBox.value); } catch (error) { /* saving is blocked here: skip it */ }
+}
+
+// the saved code, or the sample program the first time
+function loadCode() {
+  let saved = null;
+  try { saved = localStorage.getItem(STORAGE_KEY); } catch (error) { /* reading is blocked here */ }
+  if (saved === null || saved.trim() === "") return EXAMPLES.sample;
+  return saved;
+}
+
+// true when the editor holds the user's own code (not an example and not the empty program)
+function hasOwnCode() {
+  return codeBox.value !== EMPTY_PROGRAM && !Object.values(EXAMPLES).includes(codeBox.value);
+}
+
+// puts a program in the editor and runs it; asks first if that would replace the user's own code
+function replaceCode(program) {
+  if (hasOwnCode() && !confirm("Replace your code?")) return;
+  codeBox.value = program;
+  codeBox.scrollTop = 0;
+  gutter.scrollTop = 0;
+  showLineNumbers();
+  saveCode();
+  run();
+}
+
+// the code changed: new line numbers, and save it
+function onCodeChanged() {
+  showLineNumbers();
+  saveCode();
+}
+
+// Ctrl+Enter runs the program from anywhere on the page
+function onKeyDown(event) {
+  if (event.ctrlKey && event.key === "Enter") {
+    event.preventDefault();
+    run();
   }
+}
 
-  ui.applySavedTheme();
+// an example was chosen in the menu
+function onExampleChosen(event) {
+  replaceCode(EXAMPLES[event.target.value]);
+  event.target.selectedIndex = 0;   // show "Examples" again
+}
 
-  var editor = app.createEditor({
-    textarea: byId("src"),
-    highlight: byId("hl"),
-    gutter: byId("gutter"),
-    storageKey: CODE_KEY,
-    onRun: runProgram
-  });
+// connect the editor, the buttons and the tabs
+codeBox.addEventListener("input", onCodeChanged);
+document.addEventListener("keydown", onKeyDown);
+document.getElementById("runButton").addEventListener("click", run);
+document.getElementById("examples").addEventListener("change", onExampleChosen);
 
-  // run all five phases and show the results
-  function runProgram() {
-    var result = Tagbis.run(editor.getCode());
-    editor.setErrorLines(result.errorLines);
-    editor.paint();
-    ui.render(result);
-  }
+// when the code scrolls, the line numbers scroll with it
+codeBox.addEventListener("scroll", function () { gutter.scrollTop = codeBox.scrollTop; });
 
-  /* ===== Header buttons ===== */
-  byId("runBtn").addEventListener("click", runProgram);
+// Clear puts back the empty program
+document.getElementById("clearButton").addEventListener("click", function () { replaceCode(EMPTY_PROGRAM); });
 
-  byId("clearBtn").addEventListener("click", function () {
-    editor.setCode(app.emptyProgram);
-    runProgram();
-    editor.placeCursor(6); // on the blank line between sugod and tapos
-  });
+// Download saves the output.s of the last run
+document.getElementById("downloadButton").addEventListener("click", function () { downloadOutputS(lastResult.outputS); });
 
-  byId("examples").addEventListener("change", function (e) {
-    var program = app.examples[e.target.value];
-    if (program) {
-      editor.setCode(program);
-      runProgram();
-    }
-    e.target.selectedIndex = 0; // show "Mga ehemplo · Examples" again
-  });
+// clicking a tab shows that tab
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.addEventListener("click", function () { selectTab(tab); });
+}
 
-  byId("themeBtn").addEventListener("click", ui.toggleTheme);
-
-  /* ===== Clicking an error selects its line in the editor ===== */
-  byId("output").addEventListener("click", function (e) {
-    var button = e.target.closest(".err-line");
-    if (button) editor.selectLine(Number(button.getAttribute("data-line")));
-  });
-
-  /* ===== Tabs and the output.s buttons ===== */
-  ui.initTabs();
-  byId("copyBtn").addEventListener("click", ui.copyOutputS);
-  byId("dlBtn").addEventListener("click", ui.downloadOutputS);
-
-  /* ===== Start: saved code, or the sample program, already run ===== */
-  var saved = app.storage.load(CODE_KEY);
-  editor.setCode(saved && saved.trim() ? saved : app.examples.sample);
-  runProgram();
-})(window.TagbisApp, window.Tagbis);
+// start with the saved code (or the sample program), already run
+codeBox.value = loadCode();
+showLineNumbers();
+run();

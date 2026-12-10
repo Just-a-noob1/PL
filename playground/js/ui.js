@@ -1,271 +1,113 @@
-/* =====================================================================
-   ui.js — everything that shows results: the output panel, the phases
-   strip, the five tabs (Tokens, Assembly, Binary / Hex, Memory,
-   output.s), Copy / Download of output.s, the toast message and the
-   light/dark theme toggle. Stored on window.TagbisApp.ui.
-   ===================================================================== */
+// ui.js - shows the result of one run on the page: the output, the phase strip and the four tabs.
+// Phase: none (screen only); it shows what phases 1 to 5 produced.
+// CFG rules: none.
 
-(function (app) {
-  "use strict";
+// the phase names, in the order of the five boxes in the phase strip
+const PHASE_NAMES = ["Lexical", "Syntax", "Semantic", "Execution", "Code generation"];
 
-  var escapeHtml = app.escapeHtml;
-  var THEME_KEY = "tagbis.theme";
-  var TAB_KEY = "tagbis.tab";
-  var lastResult = null;
+// makes text safe to put inside HTML
+function escapeHtml(text) {
+  return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
 
-  function byId(id) {
-    return document.getElementById(id);
+// one table row: each cell inside <td> (or <th> for the title row)
+function makeRow(tag, cells) {
+  let html = "<tr>";
+  for (const cell of cells) html += "<" + tag + ">" + cell + "</" + tag + ">";
+  return html + "</tr>";
+}
+
+// a table: a row of titles, then one row for each list of cells
+function makeTable(titles, rows) {
+  let html = "<table>" + makeRow("th", titles);
+  for (const row of rows) html += makeRow("td", row);
+  return html + "</table>";
+}
+
+// the output panel: printed lines, and errors in red
+function showOutput(output) {
+  let html = "";
+  for (const item of output) html += '<div class="' + item.type + '">' + escapeHtml(item.text) + "</div>";
+  if (html === "") html = '<div class="note">No output.</div>';
+  document.getElementById("output").innerHTML = html;
+}
+
+// the phase strip: one number per phase; a box is red when that phase found an error
+function showPhases(counts) {
+  const numbers = [counts.tokens, counts.trees, counts.checked, counts.executed, counts.instructions];
+  for (let i = 0; i < PHASE_NAMES.length; i++) {
+    const box = document.getElementById("phase" + (i + 1));
+    box.querySelector(".count").textContent = numbers[i];
+    box.classList.toggle("bad", counts.errors[PHASE_NAMES[i]] > 0);
   }
+}
 
-  /* ===== Output panel ===== */
-  function renderOutput(result) {
-    var out = byId("output");
-    if (!result.output.length) {
-      out.innerHTML = "<div class=\"empty\">No output.</div>";
-    } else {
-      out.innerHTML = result.output.map(function (o) {
-        return o.type === "error"
-          ? "<button type=\"button\" class=\"err-line\" data-line=\"" + o.line + "\" title=\"Go to line " + o.line + "\">" + escapeHtml(o.text) + "</button>"
-          : "<div class=\"o-line\">" + escapeHtml(o.text) + "</div>";
-      }).join("");
-    }
+// one token as a small box: its type, plus its text for names, numbers, literals and bad tokens
+function tokenChip(token) {
+  let html = '<span class="chip ' + token.type + '">' + token.type;
+  if (["ID", "NUM", "STRING", "CHAR_LIT", "BAD"].includes(token.type)) html += " <small>" + escapeHtml(token.text) + "</small>";
+  return html + "</span>";
+}
 
-    var status = byId("outStatus");
-    if (result.counts.errors) {
-      status.textContent = result.counts.errors + (result.counts.errors === 1 ? " error" : " errors");
-      status.className = "out-status bad";
-    } else {
-      status.textContent = "✓ ran without errors";
-      status.className = "out-status ok";
-    }
+// the Tokens tab: every line of the program with its tokens
+function showTokens(tokenLines) {
+  const rows = [];
+  for (const tokenLine of tokenLines) {
+    let chips = "";
+    for (const token of tokenLine.tokens) chips += tokenChip(token);
+    if (tokenLine.newline) chips += '<span class="chip">NEWLINE</span>';
+    rows.push([tokenLine.line, "<code>" + escapeHtml(tokenLine.text) + "</code>", chips]);
   }
+  document.getElementById("tokensTab").innerHTML = makeTable(["Line", "Source", "Tokens"], rows);
+}
 
-  /* ===== Phases strip ===== */
-  function setPhase(id, value, isBad) {
-    var el = byId(id);
-    el.querySelector(".ph-count").textContent = value;
-    el.classList.toggle("bad", !!isBad);
+// the Binary / Hex tab: every instruction with its fields in binary and its hex code
+function showBinary(assembly) {
+  const rows = [];
+  for (const item of assembly) {
+    if (item.kind !== "instruction") continue;
+    let fields = "";
+    for (const field of item.fields) fields += '<span class="field ' + field.name + '"><small>' + field.name + "</small>" + field.bits + "</span>";
+    rows.push(["<code>" + escapeHtml(item.text) + "</code>", item.type, fields, "<code>" + item.hex + "</code>"]);
   }
+  document.getElementById("binaryTab").innerHTML = makeTable(["Instruction", "Type", "Binary (32 bits)", "Hex"], rows);
+}
 
-  function renderPhases(counts) {
-    setPhase("ph1", counts.tokens);
-    setPhase("ph2", counts.parsed);
-    setPhase("ph3", counts.errors, counts.errors > 0);
-    setPhase("ph4", counts.printed);
-    setPhase("ph5", counts.instructions);
+// the Memory tab: every variable with its value, its address and its 8 bytes in memory
+function showMemory(variables) {
+  const rows = [];
+  for (const name of variables.keys()) {
+    const variable = variables.get(name);
+    let value = String(variable.value);
+    if (variable.type === "character") value = "'" + String.fromCharCode(variable.value) + "' (code " + variable.value + ")";
+    rows.push([escapeHtml(name), variable.type, escapeHtml(value), variable.address, "<code>" + littleEndianBytes(variable.value) + "</code>"]);
   }
+  document.getElementById("memoryTab").innerHTML = makeTable(["Name", "Type", "Value", "Address", "Bytes in memory (little-endian)"], rows);
+}
 
-  /* ===== Tokens tab ===== */
-  var CHIP_CLASS = {
-    SUGOD: "kw", TAPOS: "kw", HIMO: "kw", IPAKITA: "kw",
-    STRING: "lit", CHAR_LIT: "lit", NUM: "num", ID: "",
-    ASSIGN: "op", PLUS: "op", MINUS: "op", MUL: "op", DIV: "op", LPAREN: "op", RPAREN: "op",
-    BAD: "bad"
-  };
-  var SHOW_LEXEME = { ID: true, NUM: true, STRING: true, CHAR_LIT: true, BAD: true };
+// shows everything from one run
+function showResult(result) {
+  showOutput(result.output);
+  showPhases(result.counts);
+  showTokens(result.tokenLines);
+  document.getElementById("outputSText").textContent = result.outputS;
+  showBinary(result.assembly);
+  showMemory(result.variables);
+}
 
-  function tokenChip(token) {
-    return "<span class=\"chip " + CHIP_CLASS[token.type] + "\" title=\"" + escapeHtml(token.text) + "\">" + token.type +
-      (SHOW_LEXEME[token.type] ? "<small>" + escapeHtml(token.text) + "</small>" : "") + "</span>";
+// shows the tab that was clicked and hides the others
+function selectTab(clickedTab) {
+  for (const tab of document.querySelectorAll(".tab")) {
+    const isChosen = tab === clickedTab;
+    tab.classList.toggle("active", isChosen);
+    document.getElementById(tab.dataset.panel).hidden = !isChosen;
   }
+}
 
-  function renderTokens(result) {
-    byId("tp-tokens").innerHTML =
-      "<div class=\"tbl-wrap\"><table><thead><tr><th>Line</th><th>Source</th><th>Tokens</th></tr></thead><tbody>" +
-      result.tokenLines.map(function (tl) {
-        var chips = tl.toks.map(tokenChip).join("") + (tl.newline ? "<span class=\"chip nl\">NEWLINE</span>" : "");
-        return "<tr" + (result.errorLines[tl.line] ? " class=\"row-err\"" : "") + ">" +
-          "<td class=\"ln\">" + tl.line + "</td>" +
-          "<td class=\"src\">" + escapeHtml(tl.src) + "</td>" +
-          "<td><div class=\"chips\">" + chips + "</div></td></tr>";
-      }).join("") +
-      "</tbody></table></div>";
-  }
-
-  /* ===== Assembly tab ===== */
-  function assemblyLine(entry) {
-    if (entry.kind === "comment") {
-      return "<span class=\"pre\">Assembly: </span><span class=\"cm\">" + escapeHtml(entry.text) + "</span>";
-    }
-    var text = entry.ins.text;
-    var space = text.indexOf(" ");
-    var body = space < 0
-      ? "<span class=\"mn\">" + text + "</span>"
-      : "<span class=\"mn\">" + text.slice(0, space) + "</span>" + escapeHtml(text.slice(space));
-    return "<span class=\"pre\">Assembly: </span><span class=\"ins\">    " + body + "</span>";
-  }
-
-  function renderAssembly(result) {
-    byId("tp-asm").innerHTML =
-      "<p class=\"note\">Lines with errors produce no code. Registers restart at r1 on every line; variable i lives at address i×8.</p>" +
-      "<pre class=\"asm\">" + result.asm.map(assemblyLine).join("\n") + "</pre>";
-  }
-
-  /* ===== Binary / Hex tab ===== */
-  function renderBinary(result) {
-    var count = 0;
-    byId("tp-bin").innerHTML =
-      "<div class=\"tbl-wrap\"><table><thead><tr><th>#</th><th>Instruction</th><th>Type</th><th>Binary (32 bits)</th><th>Hex</th></tr></thead><tbody>" +
-      result.asm.filter(function (a) { return a.kind === "ins"; }).map(function (a) {
-        var enc = a.ins.enc;
-        count++;
-        var fields = enc.fields.map(function (f) {
-          return "<span class=\"field f-" + f.name + "\"><span class=\"fl\">" + f.name + "</span><span class=\"fb\">" + f.bits + "</span></span>";
-        }).join("");
-        return "<tr><td class=\"ln\">" + count + "</td>" +
-          "<td class=\"insn\">" + escapeHtml(a.ins.text) + "</td>" +
-          "<td><span class=\"type-badge type-" + enc.type + "\">" + enc.type + "</span></td>" +
-          "<td><div class=\"fields\">" + fields + "</div></td>" +
-          "<td class=\"hex\">" + enc.hex + "</td></tr>";
-      }).join("") +
-      "</tbody></table></div>";
-  }
-
-  /* ===== Memory tab ===== */
-  function renderMemory(result) {
-    if (!result.vars.length) {
-      byId("tp-mem").innerHTML = "<p class=\"note\">No variables yet. Create one with <span class=\"mono\">himo x = 10</span>.</p>";
-      return;
-    }
-    byId("tp-mem").innerHTML =
-      "<div class=\"tbl-wrap\"><table><thead><tr><th>Name</th><th>Type</th><th>Final value</th><th>Address</th></tr></thead><tbody>" +
-      result.vars.map(function (v) {
-        var value = v.type === "character"
-          ? "'" + escapeHtml(String.fromCharCode(Number(v.value))) + "' <span class=\"muted\">(" + v.value + ")</span>"
-          : escapeHtml(v.value.toString());
-        return "<tr><td class=\"mono\"><b>" + escapeHtml(v.name) + "</b></td>" +
-          "<td>" + v.type + "</td>" +
-          "<td class=\"mono\">" + value + "</td>" +
-          "<td class=\"mono\">" + v.address + " <span class=\"muted\">(0x" + v.address.toString(16).toUpperCase() + ")</span></td></tr>";
-      }).join("") +
-      "</tbody></table></div>";
-  }
-
-  /* ===== output.s tab ===== */
-  function renderOutputFile(result) {
-    byId("fileText").innerHTML = result.outputS.split("\n").map(function (line) {
-      var semicolon = line.indexOf(";");
-      if (/^\s*;/.test(line)) return "<span class=\"cm\">" + escapeHtml(line) + "</span>";
-      if (semicolon > 0) return escapeHtml(line.slice(0, semicolon)) + "<span class=\"cm\">" + escapeHtml(line.slice(semicolon)) + "</span>";
-      return escapeHtml(line);
-    }).join("\n");
-  }
-
-  /* ===== Show a whole run result ===== */
-  function render(result) {
-    lastResult = result;
-    renderOutput(result);
-    renderPhases(result.counts);
-    renderTokens(result);
-    renderAssembly(result);
-    renderBinary(result);
-    renderMemory(result);
-    renderOutputFile(result);
-  }
-
-  /* ===== Tabs (click, or Left/Right arrow keys) ===== */
-  var tabs = [];
-
-  function selectTab(tab) {
-    tabs.forEach(function (t) {
-      var on = t === tab;
-      t.setAttribute("aria-selected", on ? "true" : "false");
-      t.tabIndex = on ? 0 : -1;
-      byId(t.getAttribute("aria-controls")).hidden = !on;
-    });
-    try { sessionStorage.setItem(TAB_KEY, tab.id); } catch (e) { /* ignore */ }
-  }
-
-  function initTabs() {
-    tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
-    tabs.forEach(function (tab, i) {
-      tab.addEventListener("click", function () { selectTab(tab); });
-      tab.addEventListener("keydown", function (e) {
-        var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-        if (step) {
-          var next = tabs[(i + step + tabs.length) % tabs.length];
-          selectTab(next);
-          next.focus();
-        }
-      });
-    });
-
-    // reopen the tab used last in this browser tab
-    var savedTab = null;
-    try { savedTab = sessionStorage.getItem(TAB_KEY); } catch (e) { /* ignore */ }
-    if (savedTab && byId(savedTab)) selectTab(byId(savedTab));
-  }
-
-  /* ===== Toast message ===== */
-  var toastTimer;
-  function toast(message) {
-    var el = byId("toast");
-    el.textContent = message;
-    el.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 1600);
-  }
-
-  /* ===== Copy / Download output.s ===== */
-  function currentOutputS() {
-    return lastResult ? lastResult.outputS : "";
-  }
-
-  function copyOutputS() {
-    var text = currentOutputS();
-    function fallback() {
-      var temp = document.createElement("textarea");
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      try {
-        document.execCommand("copy");
-        toast("Copied output.s");
-      } catch (e) {
-        toast("Copy failed");
-      }
-      temp.remove();
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { toast("Copied output.s"); }, fallback);
-    } else {
-      fallback();
-    }
-  }
-
-  function downloadOutputS() {
-    var blob = new Blob([currentOutputS()], { type: "text/plain" });
-    var link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "output.s";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
-  }
-
-  /* ===== Theme toggle (light / dark, remembered) ===== */
-  function applySavedTheme() {
-    var saved = app.storage.load(THEME_KEY);
-    if (saved) document.documentElement.setAttribute("data-theme", saved);
-  }
-
-  function toggleTheme() {
-    var current = document.documentElement.getAttribute("data-theme");
-    if (!current) current = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    var next = current === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    app.storage.save(THEME_KEY, next);
-  }
-
-  app.ui = {
-    render: render,
-    initTabs: initTabs,
-    selectTab: selectTab,
-    toast: toast,
-    copyOutputS: copyOutputS,
-    downloadOutputS: downloadOutputS,
-    applySavedTheme: applySavedTheme,
-    toggleTheme: toggleTheme
-  };
-})(window.TagbisApp = window.TagbisApp || {});
+// saves the text of output.s as a file on the user's computer
+function downloadOutputS(text) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  link.download = "output.s";
+  link.click();
+}

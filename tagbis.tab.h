@@ -45,12 +45,12 @@
 extern int yydebug;
 #endif
 /* "%code requires" blocks.  */
-#line 1 "tagbis.y"
+#line 5 "tagbis.y"
 
-/* A Tagbis value: a whole number or a single character */
+/* A Tagbis value: a number or a character */
 typedef struct {
-    int  is_char;    /* 1 = character, 0 = integer       */
-    long n;          /* the number, or the character code */
+    int is_char;   /* 1 = character, 0 = number           */
+    int n;         /* the number, or the character's code */
 } Value;
 
 #line 57 "tagbis.tab.h"
@@ -89,12 +89,12 @@ typedef struct {
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 95 "tagbis.y"
+#line 127 "tagbis.y"
 
-    long  num;
-    char *str;
-    char  ch;
-    Value val;
+    int   num;    /* NUM: the number                        */
+    char *str;    /* ID: the name; STRING: the text         */
+    char  ch;     /* CHAR_LIT: the character                */
+    Value val;    /* expression, term, factor: their value  */
 
 #line 100 "tagbis.tab.h"
 
