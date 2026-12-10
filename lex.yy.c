@@ -468,23 +468,59 @@ int yy_flex_debug = 0;
 #define YY_RESTORE_YY_MORE_OFFSET
 char *yytext;
 #line 1 "tagbis.l"
-/* tagbis.l - turns characters into tokens for the parser.
+/* tagbis.l - turns characters into tokens for the parser (and lists each token for the web page).
    Phase 1: lexical analysis
    CFG rules: <newline>, keywords, <integer>, <identifier>, <string_literal>, <character_literal>, operators */
 #line 5 "tagbis.l"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "tagbis.tab.h"
 
 extern int line_no, seen_sugod, seen_tapos;   /* defined in tagbis.y */
+extern int ide_mode, token_count;             /* defined in tagbis.y */
 void lex_error(const char *message);          /* defined in tagbis.y */
 
 /* Bison reads one token ahead, so a new line is counted when the next token starts. */
 static int pending_nl = 0;
 #define YY_USER_ACTION if (pending_nl) { line_no++; pending_nl = 0; }
-#line 485 "lex.yy.c"
+
+/* the name of a token type, for the TOKEN lines: one case for each %token in tagbis.y */
+static const char *token_name(int type) {
+    switch (type) {
+    case SUGOD:    return "SUGOD";
+    case TAPOS:    return "TAPOS";
+    case HIMO:     return "HIMO";
+    case IPAKITA:  return "IPAKITA";
+    case ASSIGN:   return "ASSIGN";
+    case PLUS:     return "PLUS";
+    case MINUS:    return "MINUS";
+    case MUL:      return "MUL";
+    case DIV:      return "DIV";
+    case LPAREN:   return "LPAREN";
+    case RPAREN:   return "RPAREN";
+    case NEWLINE:  return "NEWLINE";
+    case NUM:      return "NUM";
+    case ID:       return "ID";
+    case STRING:   return "STRING";
+    case CHAR_LIT: return "CHAR_LIT";
+    case BAD:      return "BAD";
+    }
+    return "?";   /* only if a token is added to %token but not here */
+}
+
+/* every token passes through here on its way to the parser: it is counted, and in IDE mode
+   printed as TOKEN, line, type, text. If the parser stops early, the rest is never read or listed. */
+static int token(int type) {
+    const char *text = yytext;
+    if (type == NEWLINE) text = "";   /* the text of a NEWLINE is the line break itself */
+    token_count++;
+    if (ide_mode) printf("TOKEN\t%d\t%s\t%s\n", line_no, token_name(type), text);
+    return type;
+}
+#line 521 "lex.yy.c"
 #define YY_NO_INPUT 1
-#line 487 "lex.yy.c"
+#line 523 "lex.yy.c"
 
 #define INITIAL 0
 
@@ -699,10 +735,10 @@ YY_DECL
 		}
 
 	{
-#line 19 "tagbis.l"
+#line 55 "tagbis.l"
 
 
-#line 705 "lex.yy.c"
+#line 741 "lex.yy.c"
 
 	while ( /*CONSTCOND*/1 )		/* loops until end-of-file is reached */
 		{
@@ -761,117 +797,117 @@ do_action:	/* This label is used only to access EOF actions. */
 
 case 1:
 YY_RULE_SETUP
-#line 21 "tagbis.l"
+#line 57 "tagbis.l"
 ;
 	YY_BREAK
 case 2:
 /* rule 2 can match eol */
 YY_RULE_SETUP
-#line 22 "tagbis.l"
-{ pending_nl = 1; return NEWLINE; }
+#line 58 "tagbis.l"
+{ pending_nl = 1; return token(NEWLINE); }
 	YY_BREAK
 case 3:
 YY_RULE_SETUP
-#line 24 "tagbis.l"
-{ seen_sugod = 1; return SUGOD; }
+#line 60 "tagbis.l"
+{ seen_sugod = 1; return token(SUGOD); }
 	YY_BREAK
 case 4:
 YY_RULE_SETUP
-#line 25 "tagbis.l"
-{ seen_tapos = 1; return TAPOS; }
+#line 61 "tagbis.l"
+{ seen_tapos = 1; return token(TAPOS); }
 	YY_BREAK
 case 5:
 YY_RULE_SETUP
-#line 26 "tagbis.l"
-{ return HIMO; }
+#line 62 "tagbis.l"
+{ return token(HIMO); }
 	YY_BREAK
 case 6:
 YY_RULE_SETUP
-#line 27 "tagbis.l"
-{ return IPAKITA; }
+#line 63 "tagbis.l"
+{ return token(IPAKITA); }
 	YY_BREAK
 case 7:
 YY_RULE_SETUP
-#line 29 "tagbis.l"
-{ lex_error("Decimals not allowed"); return BAD; }
+#line 65 "tagbis.l"
+{ lex_error("Decimals not allowed"); return token(BAD); }
 	YY_BREAK
 case 8:
 YY_RULE_SETUP
-#line 30 "tagbis.l"
-{ if (yyleng > 10 || atoll(yytext) > 2147483647) { lex_error("Number too big"); return BAD; }
-                          yylval.num = atoi(yytext); return NUM; }
+#line 66 "tagbis.l"
+{ if (yyleng > 10 || atoll(yytext) > 2147483647) { lex_error("Number too big"); return token(BAD); }
+                          yylval.num = atoi(yytext); return token(NUM); }
 	YY_BREAK
 case 9:
 YY_RULE_SETUP
-#line 32 "tagbis.l"
-{ yylval.str = strdup(yytext); return ID; }
+#line 68 "tagbis.l"
+{ yylval.str = strdup(yytext); return token(ID); }
 	YY_BREAK
 case 10:
 YY_RULE_SETUP
-#line 34 "tagbis.l"
-{ yylval.str = strdup(yytext + 1); yylval.str[yyleng - 2] = '\0'; return STRING; }
+#line 70 "tagbis.l"
+{ yylval.str = strdup(yytext + 1); yylval.str[yyleng - 2] = '\0'; return token(STRING); }
 	YY_BREAK
 case 11:
 YY_RULE_SETUP
-#line 35 "tagbis.l"
-{ lex_error("Missing closing \""); return BAD; }
+#line 71 "tagbis.l"
+{ lex_error("Missing closing \""); return token(BAD); }
 	YY_BREAK
 case 12:
 YY_RULE_SETUP
-#line 36 "tagbis.l"
-{ yylval.ch = yytext[1]; return CHAR_LIT; }
+#line 72 "tagbis.l"
+{ yylval.ch = yytext[1]; return token(CHAR_LIT); }
 	YY_BREAK
 case 13:
 YY_RULE_SETUP
-#line 37 "tagbis.l"
-{ lex_error("A character literal holds exactly one character"); return BAD; }
+#line 73 "tagbis.l"
+{ lex_error("A character literal holds exactly one character"); return token(BAD); }
 	YY_BREAK
 case 14:
 YY_RULE_SETUP
-#line 39 "tagbis.l"
-{ return ASSIGN; }
+#line 75 "tagbis.l"
+{ return token(ASSIGN); }
 	YY_BREAK
 case 15:
 YY_RULE_SETUP
-#line 40 "tagbis.l"
-{ return PLUS; }
+#line 76 "tagbis.l"
+{ return token(PLUS); }
 	YY_BREAK
 case 16:
 YY_RULE_SETUP
-#line 41 "tagbis.l"
-{ return MINUS; }
+#line 77 "tagbis.l"
+{ return token(MINUS); }
 	YY_BREAK
 case 17:
 YY_RULE_SETUP
-#line 42 "tagbis.l"
-{ return MUL; }
+#line 78 "tagbis.l"
+{ return token(MUL); }
 	YY_BREAK
 case 18:
 YY_RULE_SETUP
-#line 43 "tagbis.l"
-{ return DIV; }
+#line 79 "tagbis.l"
+{ return token(DIV); }
 	YY_BREAK
 case 19:
 YY_RULE_SETUP
-#line 44 "tagbis.l"
-{ return LPAREN; }
+#line 80 "tagbis.l"
+{ return token(LPAREN); }
 	YY_BREAK
 case 20:
 YY_RULE_SETUP
-#line 45 "tagbis.l"
-{ return RPAREN; }
+#line 81 "tagbis.l"
+{ return token(RPAREN); }
 	YY_BREAK
 case 21:
 YY_RULE_SETUP
-#line 47 "tagbis.l"
-{ lex_error("Invalid Character"); return BAD; }
+#line 83 "tagbis.l"
+{ lex_error("Invalid Character"); return token(BAD); }
 	YY_BREAK
 case 22:
 YY_RULE_SETUP
-#line 49 "tagbis.l"
+#line 85 "tagbis.l"
 ECHO;
 	YY_BREAK
-#line 874 "lex.yy.c"
+#line 910 "lex.yy.c"
 case YY_STATE_EOF(INITIAL):
 	yyterminate();
 
@@ -1839,6 +1875,6 @@ void yyfree (void * ptr )
 
 #define YYTABLES_NAME "yytables"
 
-#line 49 "tagbis.l"
+#line 85 "tagbis.l"
 
 

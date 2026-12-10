@@ -51,9 +51,10 @@ extern int yydebug;
 typedef struct {
     int is_char;   /* 1 = character, 0 = number           */
     int n;         /* the number, or the character's code */
+    int reg;       /* phase 5: the register that holds it in the MIPS64 code */
 } Value;
 
-#line 57 "tagbis.tab.h"
+#line 58 "tagbis.tab.h"
 
 /* Token kinds.  */
 #ifndef YYTOKENTYPE
@@ -89,14 +90,14 @@ typedef struct {
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 130 "tagbis.y"
+#line 180 "tagbis.y"
 
     int   num;
     char *str;
     char  ch;
     Value val;
 
-#line 100 "tagbis.tab.h"
+#line 101 "tagbis.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;
