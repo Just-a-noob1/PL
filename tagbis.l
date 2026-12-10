@@ -75,3 +75,4 @@ static int pending_nl = 0;
 .                       { lex_error("Invalid Character"); return BAD; }
 
 %%
+
