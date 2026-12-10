@@ -59,13 +59,23 @@ for (const [programFile, expectedFile] of programs) {
 }
 if (!fs.existsSync(exe)) console.log("SKIP  C version: tagbis.exe not found (run build.bat first)");
 
-// phase 5: output.s, two instruction encodings and the little-endian bytes
+// phase 5: output.s, instruction encodings and the little-endian bytes
 const sample = "sugod\nhimo x = 10\nhimo y = (x + 5) * 2\ntapos\n";
 check("output.s", runProgram(sample).outputS, readText(path.join(__dirname, "expected", "output.s")));
-const dsubu = makeInstruction("DSUBU", { rd: 3, rs: 1, rt: 2 });
-check("DSUBU r3, r1, r2 is 0x0022182F", dsubu.text + " = " + dsubu.hex, "dsubu r3, r1, r2 = 0x0022182F");
-const daddiu = makeInstruction("DADDIU", { rt: 1, rs: 0, immediate: 10 });
-check("DADDIU r1, r0, 10 is 0x6401000A", daddiu.text + " = " + daddiu.hex, "daddiu r1, r0, 10 = 0x6401000A");
+
+// each instruction, its parts, and the assembly text and hex code it must give (DMUL, DDIV: MIPS64 Release 6)
+const encodings = [
+  ["DADDIU", { rt: 1, rs: 0, immediate: 10 }, "daddiu r1, r0, 10 = 0x6401000A"],
+  ["DSUBU", { rd: 3, rs: 1, rt: 2 }, "dsubu r3, r1, r2 = 0x0022182F"],
+  ["DMUL", { rd: 1, rs: 1, rt: 2 }, "dmul r1, r1, r2 = 0x0022089C"],
+  ["DDIV", { rd: 1, rs: 1, rt: 2 }, "ddiv r1, r1, r2 = 0x0022089E"],
+  ["DMUL", { rd: 6, rs: 5, rt: 3 }, "dmul r6, r5, r3 = 0x00A3309C"],
+  ["DDIV", { rd: 8, rs: 7, rt: 2 }, "ddiv r8, r7, r2 = 0x00E2409E"]
+];
+for (const [name, parts, expected] of encodings) {
+  const instruction = makeInstruction(name, parts);
+  check(expected, instruction.text + " = " + instruction.hex, expected);
+}
 check("little-endian 10", littleEndianBytes(10), "0A 00 00 00 00 00 00 00");
 check("little-endian -1", littleEndianBytes(-1), "FF FF FF FF FF FF FF FF");
 check("little-endian 65", littleEndianBytes(65), "41 00 00 00 00 00 00 00");

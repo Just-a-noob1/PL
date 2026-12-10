@@ -12,8 +12,7 @@ y: .space 8          ; address 8
     daddiu r2, r0, 5
     daddu r1, r1, r2
     daddiu r2, r0, 2
-    dmult r1, r2
-    mflo r1
+    dmul r1, r1, r2
     sd r1, y(r0)
 ; end of program
     syscall 0

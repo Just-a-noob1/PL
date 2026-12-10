@@ -16,7 +16,7 @@ tapos
 There are two versions that give the same output:
 
 - a **C version**, made with Flex (lexer) and Bison (parser);
-- a **web version** in plain JavaScript, which also shows every phase and translates the program to MIPS64 for EduMIPS64.
+- a **web version** in plain JavaScript, which also shows every phase and translates the program to MIPS64 Release 6 code for EduMIPS64.
 
 ## The C version
 

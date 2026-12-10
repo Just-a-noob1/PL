@@ -1,21 +1,22 @@
-// codegen.js - turns each statement into MIPS64 instructions and writes output.s for EduMIPS64.
+// codegen.js - turns each statement into MIPS64 Release 6 instructions and writes output.s for EduMIPS64.
 // Phase 5: code generation.
 // CFG rules: <var_declaration> and <assignment> (stored with SD), <expression>, <term>, <factor> (computed in registers).
 
-// every instruction Tagbis uses: its format (I or R), its 6-bit code (the opcode for I-type, the funct for R-type)
-// and its operands in the order they are written in assembly
+// every instruction Tagbis uses: its format (I or R), its 6-bit code (the opcode for I-type, the funct for R-type),
+// its 5 shamt bits (R-type only) and its operands in the order they are written in assembly.
+// DMUL and DDIV are the MIPS64 Release 6 forms: the answer goes straight into rd, and shamt 00010 picks
+// the low 64 bits of the product (DMUL) or the quotient (DDIV).
 const INSTRUCTION_TABLE = {
   DADDIU: { type: "I", code: "011001", operands: ["rt", "rs", "immediate"] },
   LUI: { type: "I", code: "001111", operands: ["rt", "immediate"] },
   ORI: { type: "I", code: "001101", operands: ["rt", "rs", "immediate"] },
   LD: { type: "I", code: "110111", operands: ["rt", "label"] },
   SD: { type: "I", code: "111111", operands: ["rt", "label"] },
-  DADDU: { type: "R", code: "101101", operands: ["rd", "rs", "rt"] },
-  DSUBU: { type: "R", code: "101111", operands: ["rd", "rs", "rt"] },
-  DMULT: { type: "R", code: "011100", operands: ["rs", "rt"] },
-  DDIV: { type: "R", code: "011110", operands: ["rs", "rt"] },
-  MFLO: { type: "R", code: "010010", operands: ["rd"] },
-  SYSCALL: { type: "R", code: "001100", operands: ["immediate"] }
+  DADDU: { type: "R", code: "101101", shamt: "00000", operands: ["rd", "rs", "rt"] },
+  DSUBU: { type: "R", code: "101111", shamt: "00000", operands: ["rd", "rs", "rt"] },
+  DMUL: { type: "R", code: "011100", shamt: "00010", operands: ["rd", "rs", "rt"] },
+  DDIV: { type: "R", code: "011110", shamt: "00010", operands: ["rd", "rs", "rt"] },
+  SYSCALL: { type: "R", code: "001100", shamt: "00000", operands: ["immediate"] }
 };
 
 const LAST_REGISTER = 25;   // values go in r1 to r25 (the registers above them have special jobs)
@@ -50,7 +51,7 @@ function encodeInstruction(name, parts) {
     { name: "rs", bits: registerBits(parts.rs) },
     { name: "rt", bits: registerBits(parts.rt) },
     { name: "rd", bits: registerBits(parts.rd) },
-    { name: "shamt", bits: "00000" },
+    { name: "shamt", bits: entry.shamt },
     { name: "funct", bits: entry.code }
   ];
 }
@@ -117,10 +118,8 @@ function loadVariable(name, variables, code) {
 function addOperation(op, a, b, code) {
   if (op === "+") code.push(makeInstruction("DADDU", { rd: a, rs: a, rt: b }));
   if (op === "-") code.push(makeInstruction("DSUBU", { rd: a, rs: a, rt: b }));
-  if (op === "*") code.push(makeInstruction("DMULT", { rs: a, rt: b }));
-  if (op === "/") code.push(makeInstruction("DDIV", { rs: a, rt: b }));
-  // DMULT and DDIV leave the answer in the special register LO; MFLO copies it into register a
-  if (op === "*" || op === "/") code.push(makeInstruction("MFLO", { rd: a }));
+  if (op === "*") code.push(makeInstruction("DMUL", { rd: a, rs: a, rt: b }));
+  if (op === "/") code.push(makeInstruction("DDIV", { rd: a, rs: a, rt: b }));
 }
 
 // the code that computes an expression; returns the register that holds the answer

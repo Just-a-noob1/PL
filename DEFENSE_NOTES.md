@@ -34,7 +34,8 @@ The web version shows what happens inside each phase (tokens, phase counts, MIPS
 Both give the same output for `input.tbs` and `errors.tbs`; `node tests\run-tests.js` checks this.
 
 ### 7. What does output.s do in EduMIPS64, and what does it not do?
-It reserves 8 bytes for each variable in `.data`. In `.code`, it calculates every `himo` and `=` line in registers (DADDIU, LUI + ORI, LD, DADDU, DSUBU, DMULT or DDIV + MFLO) and stores the result in memory with SD. `syscall 0` ends the program.
+It reserves 8 bytes for each variable in `.data`. In `.code`, it calculates every `himo` and `=` line in registers (DADDIU, LUI + ORI, LD, DADDU, DSUBU, DMUL, DDIV) and stores the result in memory with SD. `syscall 0` ends the program.
+The code targets **MIPS64 Release 6**: `dmul r1, r1, r2` and `ddiv r1, r1, r2` put the answer straight into r1, like `daddu`, so there is no HI/LO and no MFLO. EduMIPS64 supports both instructions.
 After it runs, the variables in EduMIPS64's memory should hold the same values as the **Memory** tab.
 It does **not** print: `ipakita` and lines with only an expression become comments. It does not check errors either: lines with errors get no code.
 
