@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagbis Playground</title>
+<meta name="description" content="Online interpreter and MIPS64 code generator for Tagbis, a Tagalog–Bisaya programming language.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230038a8'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23fcd116'/%3E%3Cg stroke='%23fcd116' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M6.8 25.2l2.8-2.8M22.4 9.6l2.8-2.8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --blue: #0038a8; --blue-deep: #002c85; --yellow: #fcd116; --red: #ce1126;
+  --bg: #ffffff; --bg-soft: #f4f6fb; --panel: #ffffff; --border: #dde2ee; --border-strong: #c3cbe0;
+  --fg: #141a2b; --muted: #5b6478; --faint: #8b93a7;
+  --err: #ce1126; --err-bg: #fdecee; --ok: #0d7a4a;
+  --kw: #0038a8; --str: #9a6100; --num: #0f7b6c; --op: #ce1126; --id: #141a2b;
+  --editor-bg: #fbfcfe; --gutter-bg: #f1f4fa; --gutter-fg: #9aa2b6;
+  --f-opcode: #dbe5ff; --f-rs: #fff1b8; --f-rt: #d7f3e6; --f-rd: #fde0e3; --f-shamt: #ececf1; --f-funct: #ead9fb; --f-imm: #d8f0fb;
+  --shadow: 0 1px 2px rgba(20,26,43,.06), 0 4px 14px rgba(20,26,43,.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1220; --bg-soft: #121a2c; --panel: #141c2f; --border: #26314a; --border-strong: #34415f;
+    --fg: #e7ebf5; --muted: #a3acc2; --faint: #75809a;
+    --err: #ff5c6c; --err-bg: #3a1620; --ok: #4ad295;
+    --kw: #8fb2ff; --str: #fcd116; --num: #5fd8c3; --op: #ff7a86; --id: #e7ebf5;
+    --editor-bg: #10172a; --gutter-bg: #0f1526; --gutter-fg: #56617c;
+    --f-opcode: #1d3270; --f-rs: #574812; --f-rt: #154a35; --f-rd: #5a1d27; --f-shamt: #2b3245; --f-funct: #3f2763; --f-imm: #14445a;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1220; --bg-soft: #121a2c; --panel: #141c2f; --border: #26314a; --border-strong: #34415f;
+  --fg: #e7ebf5; --muted: #a3acc2; --faint: #75809a;
+  --err: #ff5c6c; --err-bg: #3a1620; --ok: #4ad295;
+  --kw: #8fb2ff; --str: #fcd116; --num: #5fd8c3; --op: #ff7a86; --id: #e7ebf5;
+  --editor-bg: #10172a; --gutter-bg: #0f1526; --gutter-fg: #56617c;
+  --f-opcode: #1d3270; --f-rs: #574812; --f-rt: #154a35; --f-rd: #5a1d27; --f-shamt: #2b3245; --f-funct: #3f2763; --f-imm: #14445a;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: Archivo, system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow-x: hidden; }
+code, pre, textarea, .mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+button, select { font: inherit; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+
+/* Header */
+header.top { background: var(--blue); color: #fff; border-bottom: 4px solid var(--red); }
+header.top .wrap { display: flex; align-items: center; gap: 16px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
+.brand svg { flex: none; }
+.brand h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.brand p { margin: 2px 0 0; font-size: 13.5px; opacity: .85; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.btn:hover { background: rgba(255,255,255,.16); }
+.btn:focus-visible, select:focus-visible, .tab:focus-visible, textarea:focus-visible, .err-line:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.btn-run { background: var(--yellow); color: #1a1a1a; border-color: var(--yellow); font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+.btn-run:hover { background: #ffdc3d; }
+.btn-run kbd { font-family: "JetBrains Mono", monospace; font-size: 11px; background: rgba(0,0,0,.1); border-radius: 4px; padding: 1px 5px; font-weight: 500; }
+.select { appearance: none; -webkit-appearance: none; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center; color: #fff; border-radius: 8px; padding: 8px 32px 8px 12px; font-weight: 600; font-size: 14px; cursor: pointer; max-width: 100%; }
+.select option { color: #141a2b; background: #fff; }
+.icon-btn { width: 38px; height: 38px; padding: 0; display: inline-grid; place-items: center; }
+
+/* Phases */
+.phases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 20px 0 16px; padding: 0; list-style: none; }
+.phase { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; position: relative; box-shadow: var(--shadow); min-width: 0; }
+.phase .ph-top { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.phase .ph-n { width: 20px; height: 20px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; font-size: 11px; flex: none; }
+.phase .ph-count { font-size: 24px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.phase .ph-unit { font-size: 12px; color: var(--faint); }
+.phase.bad .ph-count { color: var(--err); }
+.phase.bad .ph-n { background: var(--red); }
+.phase.good .ph-count { color: var(--fg); }
+
+/* Main panels */
+.panels { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--bg-soft); font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.panel-head .hint { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--faint); font-size: 12px; }
+
+.editor { display: flex; height: 440px; background: var(--editor-bg); font-size: 14px; line-height: 22px; }
+.gutter { width: 46px; flex: none; background: var(--gutter-bg); border-right: 1px solid var(--border); overflow: hidden; position: relative; }
+.gutter-inner { padding: 12px 0; font-family: "JetBrains Mono", monospace; color: var(--gutter-fg); text-align: right; font-size: 12.5px; }
+.gutter-inner div { padding-right: 10px; height: 22px; }
+.gutter-inner div.err { color: #fff; background: var(--red); font-weight: 700; }
+.code-area { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.code-area pre, .code-area textarea { margin: 0; padding: 12px 14px; font-size: 14px; line-height: 22px; tab-size: 4; -moz-tab-size: 4; white-space: pre; word-wrap: normal; letter-spacing: 0; font-variant-ligatures: none; }
+.code-area pre { position: absolute; top: 0; left: 0; min-width: 100%; pointer-events: none; color: var(--id); will-change: transform; }
+.code-area textarea { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; outline: none; resize: none; background: transparent; color: transparent; caret-color: var(--fg); overflow: auto; }
+.code-area textarea::selection { background: rgba(0,56,168,.25); color: transparent; }
+.t-kw { color: var(--kw); font-weight: 700; }
+.t-str { color: var(--str); }
+.t-num { color: var(--num); }
+.t-op { color: var(--op); font-weight: 700; }
+.t-bad { color: var(--err); text-decoration: underline wavy var(--err); text-underline-offset: 3px; }
+
+.output { flex: 1; overflow: auto; padding: 12px 14px; font-family: "JetBrains Mono", monospace; font-size: 14px; line-height: 22px; min-height: 160px; max-height: 440px; }
+.output .o-line { white-space: pre-wrap; word-break: break-word; }
+.err-line { display: block; width: 100%; text-align: left; background: var(--err-bg); color: var(--err); border: 0; border-left: 3px solid var(--red); border-radius: 4px; padding: 1px 8px; margin: 2px 0; cursor: pointer; font-family: inherit; font-size: inherit; line-height: inherit; white-space: pre-wrap; word-break: break-word; }
+.err-line:hover { filter: brightness(.97); text-decoration: underline; }
+.output .empty { color: var(--faint); font-family: Archivo, sans-serif; }
+.out-status { font-family: Archivo, sans-serif; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.out-status.ok { color: var(--ok); }
+.out-status.bad { color: var(--err); }
+
+/* Tabs */
+.tabs-panel { margin-top: 16px; }
+.tablist { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--border); background: var(--bg-soft); overflow-x: auto; scrollbar-width: thin; }
+.tab { border: 0; background: transparent; color: var(--muted); padding: 9px 14px; border-radius: 8px 8px 0 0; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; border-bottom: 3px solid transparent; }
+.tab:hover { color: var(--fg); }
+.tab[aria-selected="true"] { color: var(--blue); border-bottom-color: var(--blue); background: var(--panel); }
+:root[data-theme="dark"] .tab[aria-selected="true"] { color: var(--kw); border-bottom-color: var(--kw); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tab[aria-selected="true"] { color: var(--kw); border-bottom-color: var(--kw); } }
+.tabpanel { padding: 14px; max-height: 520px; overflow: auto; }
+.tabpanel[hidden] { display: none; }
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--border-strong); position: sticky; top: -14px; background: var(--panel); }
+td { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+td.ln { color: var(--faint); font-family: "JetBrains Mono", monospace; width: 1%; white-space: nowrap; }
+tr.row-err td.ln { color: var(--err); font-weight: 700; }
+td.src { font-family: "JetBrains Mono", monospace; white-space: pre; color: var(--muted); max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-flex; align-items: baseline; gap: 5px; font-family: "JetBrains Mono", monospace; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: var(--bg-soft); border: 1px solid var(--border); color: var(--fg); }
+.chip small { font-weight: 400; color: var(--muted); font-size: 11.5px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.chip.kw { color: var(--kw); border-color: color-mix(in srgb, var(--kw) 40%, transparent); }
+.chip.lit { color: var(--str); }
+.chip.num { color: var(--num); }
+.chip.op { color: var(--op); }
+.chip.nl { color: var(--faint); }
+.chip.bad { color: #fff; background: var(--red); border-color: var(--red); }
+.chip.bad small { color: #fff; }
+
+.asm { font-family: "JetBrains Mono", monospace; font-size: 13.5px; line-height: 21px; margin: 0; white-space: pre; }
+.asm .pre { color: var(--faint); user-select: none; }
+.asm .cm { color: var(--faint); font-style: italic; }
+.asm .ins { color: var(--fg); }
+.asm .mn { color: var(--kw); font-weight: 700; }
+
+.fields { display: flex; flex-wrap: wrap; gap: 3px; }
+.field { display: flex; flex-direction: column; align-items: center; border-radius: 5px; padding: 2px 6px 3px; min-width: 0; }
+.field .fl { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+.field .fb { font-family: "JetBrains Mono", monospace; font-size: 12.5px; letter-spacing: .04em; }
+.f-opcode { background: var(--f-opcode); } .f-rs { background: var(--f-rs); } .f-rt { background: var(--f-rt); }
+.f-rd { background: var(--f-rd); } .f-shamt { background: var(--f-shamt); } .f-funct { background: var(--f-funct); } .f-immediate { background: var(--f-imm); }
+.type-badge { display: inline-block; font-weight: 800; font-size: 12px; width: 22px; text-align: center; border-radius: 4px; padding: 1px 0; }
+.type-R { background: var(--f-rd); } .type-I { background: var(--f-imm); }
+td.hex { font-family: "JetBrains Mono", monospace; font-weight: 700; white-space: nowrap; }
+td.insn { font-family: "JetBrains Mono", monospace; white-space: nowrap; }
+.mono { font-family: "JetBrains Mono", monospace; }
+.muted { color: var(--muted); }
+.note { color: var(--faint); font-size: 13px; margin: 0 0 10px; }
+
+.file-bar { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; }
+.btn-soft { border: 1px solid var(--border-strong); background: var(--bg-soft); color: var(--fg); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.btn-soft:hover { border-color: var(--blue); }
+.file-view { background: var(--editor-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+
+/* Cheat sheet */
+.cheat { margin: 28px 0 8px; }
+.cheat h2 { font-size: 18px; margin: 0 0 12px; font-weight: 800; letter-spacing: -.01em; }
+.cheat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; border-top: 3px solid var(--blue); }
+.card:nth-child(2) { border-top-color: var(--yellow); } .card:nth-child(3) { border-top-color: var(--red); }
+.card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+.card p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.card pre { margin: 0; font-size: 12.5px; line-height: 19px; background: var(--editor-bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; overflow-x: auto; }
+footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0 32px; }
+footer .flag { display: inline-flex; vertical-align: -2px; margin-right: 6px; }
+
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--fg); color: var(--bg); padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 1000px) {
+  .cheat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .wrap { padding: 0 16px; }
+  .panels { grid-template-columns: minmax(0, 1fr); }
+  .phases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phases .phase:last-child { grid-column: 1 / -1; }
+  .editor { height: 340px; font-size: 13px; }
+  .brand h1 { font-size: 22px; }
+  .actions { width: 100%; }
+  .actions .select { flex: 1 1 160px; }
+  .actions .btn-run { flex: 1 1 140px; justify-content: center; }
+  .btn-run kbd { display: none; }
+  .cheat-grid { grid-template-columns: minmax(0, 1fr); }
+  .output { max-height: 320px; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="7.5" fill="#fcd116"/>
+        <g stroke="#fcd116" stroke-width="2.6" stroke-linecap="round">
+          <path d="M20 3.5v5M20 31.5v5M3.5 20h5M31.5 20h5M8.3 8.3l3.5 3.5M28.2 28.2l3.5 3.5M8.3 31.7l3.5-3.5M28.2 11.8l3.5-3.5"/>
+        </g>
+      </svg>
+      <div>
+        <h1>Tagbis</h1>
+        <p>A Tagalog–Bisaya programming language</p>
+      </div>
+    </div>
+    <div class="actions">
+      <select class="select" id="examples" aria-label="Mga ehemplo · Examples">
+        <option value="" selected disabled>Mga ehemplo · Examples</option>
+        <option value="sample">Sample program</option>
+        <option value="average">Average of grades</option>
+        <option value="hello">Hello world</option>
+        <option value="errors">Error test</option>
+      </select>
+      <button class="btn" id="clearBtn" type="button">Limpyohi · Clear</button>
+      <button class="btn btn-run" id="runBtn" type="button" title="Run (Ctrl+Enter)">
+        <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1l10 6-10 6z" fill="currentColor"/></svg>
+        Padagana · Run <kbd>Ctrl+Enter</kbd>
+      </button>
+      <button class="btn icon-btn" id="themeBtn" type="button" aria-label="Toggle dark theme" title="Toggle theme">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <ol class="phases" aria-label="Compiler phases">
+    <li class="phase" id="ph1"><div class="ph-top"><span class="ph-n">1</span>Lexical analysis</div><div class="ph-count">–</div><div class="ph-unit">tokens</div></li>
+    <li class="phase" id="ph2"><div class="ph-top"><span class="ph-n">2</span>Syntax analysis</div><div class="ph-count">–</div><div class="ph-unit">lines parsed</div></li>
+    <li class="phase" id="ph3"><div class="ph-top"><span class="ph-n">3</span>Semantic checks</div><div class="ph-count">–</div><div class="ph-unit">errors found</div></li>
+    <li class="phase" id="ph4"><div class="ph-top"><span class="ph-n">4</span>Evaluation</div><div class="ph-count">–</div><div class="ph-unit">lines printed</div></li>
+    <li class="phase" id="ph5"><div class="ph-top"><span class="ph-n">5</span>Code generation</div><div class="ph-count">–</div><div class="ph-unit">MIPS64 instructions</div></li>
+  </ol>
+
+  <div class="panels">
+    <section class="panel" aria-label="Code editor">
+      <div class="panel-head"><span>Code · <span class="mono" style="text-transform:none">main.tbs</span></span><span class="hint">Tab = 4 spaces · saved automatically</span></div>
+      <div class="editor">
+        <div class="gutter"><div class="gutter-inner" id="gutter"></div></div>
+        <div class="code-area">
+          <pre id="hl" aria-hidden="true"></pre>
+          <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Tagbis source code"></textarea>
+        </div>
+      </div>
+    </section>
+    <section class="panel" aria-label="Output">
+      <div class="panel-head"><span>Output</span><span class="out-status" id="outStatus"></span></div>
+      <div class="output" id="output" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <section class="panel tabs-panel">
+    <div class="tablist" role="tablist" aria-label="Compiler details">
+      <button class="tab" role="tab" id="tab-tokens" aria-controls="tp-tokens" aria-selected="true">Tokens</button>
+      <button class="tab" role="tab" id="tab-asm" aria-controls="tp-asm" aria-selected="false" tabindex="-1">Assembly</button>
+      <button class="tab" role="tab" id="tab-bin" aria-controls="tp-bin" aria-selected="false" tabindex="-1">Binary / Hex</button>
+      <button class="tab" role="tab" id="tab-mem" aria-controls="tp-mem" aria-selected="false" tabindex="-1">Memory</button>
+      <button class="tab" role="tab" id="tab-file" aria-controls="tp-file" aria-selected="false" tabindex="-1">output.s</button>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="tp-tokens" aria-labelledby="tab-tokens"></div>
+    <div class="tabpanel" role="tabpanel" id="tp-asm" aria-labelledby="tab-asm" hidden></div>
+    <div class="tabpanel" role="tabpanel" id="tp-bin" aria-labelledby="tab-bin" hidden></div>
+    <div class="tabpanel" role="tabpanel" id="tp-mem" aria-labelledby="tab-mem" hidden></div>
+    <div class="tabpanel" role="tabpanel" id="tp-file" aria-labelledby="tab-file" hidden>
+      <div class="file-bar">
+        <button class="btn-soft" id="copyBtn" type="button">Copy</button>
+        <button class="btn-soft" id="dlBtn" type="button">Download output.s</button>
+        <span class="note" style="margin:0">Open in EduMIPS64: File → Open → output.s</span>
+      </div>
+      <div class="file-view"><pre class="asm" id="fileText"></pre></div>
+    </div>
+  </section>
+
+  <section class="cheat" aria-labelledby="cheat-h">
+    <h2 id="cheat-h">Syntax cheat sheet</h2>
+    <div class="cheat-grid">
+      <div class="card">
+        <h3>Program shape</h3>
+<pre><span class="t-kw">sugod</span>
+<span class="muted">  one statement per line</span>
+<span class="t-kw">tapos</span></pre>
+        <p>No semicolons. Blank lines are fine.</p>
+      </div>
+      <div class="card">
+        <h3>Variables</h3>
+<pre><span class="t-kw">himo</span> x <span class="t-op">=</span> <span class="t-num">10</span>
+<span class="t-kw">himo</span> c <span class="t-op">=</span> <span class="t-str">'A'</span>
+x <span class="t-op">=</span> x <span class="t-op">+</span> <span class="t-num">1</span></pre>
+        <p><b>himo</b> creates; <b>=</b> changes. The type never changes.</p>
+      </div>
+      <div class="card">
+        <h3>Printing</h3>
+<pre><span class="t-kw">ipakita</span> <span class="t-str">"Kumusta!"</span>
+<span class="t-kw">ipakita</span> <span class="t-str">'Z'</span>
+<span class="t-kw">ipakita</span> x <span class="t-op">*</span> <span class="t-num">2</span></pre>
+        <p>A line with only an expression also prints it.</p>
+      </div>
+      <div class="card">
+        <h3>Arithmetic</h3>
+<pre><span class="t-op">+  -  *  /  ( )</span>
+<span class="t-num">7</span> <span class="t-op">/</span> <span class="t-num">2</span>   <span class="muted">→ 3</span></pre>
+        <p>Whole numbers only. <b>* /</b> before <b>+ −</b>. Division rounds toward zero.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="flag" aria-hidden="true"><svg width="22" height="14" viewBox="0 0 22 14"><rect width="22" height="7" fill="#0038a8"/><rect y="7" width="22" height="7" fill="#ce1126"/><path d="M0 0l11 7-11 7z" fill="#fff"/><circle cx="4" cy="7" r="1.6" fill="#fcd116"/></svg></span>Tagbis by Jaymark G. Anit · CSC112
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script id="tagbis-core">
+/* ===================== Tagbis core: lexer, parser, evaluator, MIPS64 generator =====================
+   No DOM access in this block, so it can also be tested from Node. */
+var Tagbis = (function () {
+  'use strict';
+  var KEYWORDS = { sugod: 'SUGOD', tapos: 'TAPOS', himo: 'HIMO', ipakita: 'IPAKITA' };
+  var OPS = { '=': 'ASSIGN', '+': 'PLUS', '-': 'MINUS', '*': 'MUL', '/': 'DIV', '(': 'LPAREN', ')': 'RPAREN' };
+  function isLetter(c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+  function isDigit(c) { return c >= '0' && c <= '9'; }
+
+  /* ---------- Lexical analysis (one line, no newline inside) ---------- */
+  function lexLine(s) {
+    var toks = [], i = 0, n = s.length;
+    function push(type, st, extra) {
+      var t = { type: type, text: s.slice(st, i), start: st, end: i };
+      if (extra) for (var k in extra) t[k] = extra[k];
+      toks.push(t);
+    }
+    while (i < n) {
+      var c = s[i], st = i;
+      if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+      if (isLetter(c)) {
+        while (i < n && (isLetter(s[i]) || isDigit(s[i]))) i++;
+        var w = s.slice(st, i);
+        push(KEYWORDS[w] || 'ID', st);
+        continue;
+      }
+      if (isDigit(c)) {
+        while (i < n && isDigit(s[i])) i++;
+        if (s[i] === '.' && i + 1 < n && isDigit(s[i + 1])) {
+          i++;
+          while (i < n && isDigit(s[i])) i++;
+          push('BAD', st, { msg: 'Decimals not allowed' });
+        } else {
+          push('NUM', st, { value: BigInt(s.slice(st, i)) });
+        }
+        continue;
+      }
+      if (c === '"') {
+        var j = s.indexOf('"', i + 1);
+        if (j < 0) { i = n; push('BAD', st, { msg: 'Missing closing "' }); }
+        else { i = j + 1; push('STRING', st, { value: s.slice(st + 1, j) }); }
+        continue;
+      }
+      if (c === "'") {
+        if (i + 2 < n && s[i + 1] !== "'" && s[i + 2] === "'") {
+          i += 3;
+          push('CHAR_LIT', st, { value: s[st + 1] });
+        } else {
+          i++;
+          while (i < n && s[i] !== "'") i++;
+          if (i < n) i++;
+          push('BAD', st, { msg: 'A character literal holds exactly one character' });
+        }
+        continue;
+      }
+      if (OPS[c]) { i++; push(OPS[c], st); continue; }
+      i++;
+      push('BAD', st, { msg: 'Invalid Character' });
+    }
+    return toks;
+  }
+
+  /* ---------- Syntax analysis (recursive descent over the CFG) ---------- */
+  function SyntaxErr(msg) { this.msg = msg; }
+  function parseLine(tks) {
+    var p = 0;
+    function peek() { var t = tks[p]; if (t && t.type === 'BAD') throw new SyntaxErr(t.msg); return t; }
+    function at(ty) { var t = peek(); return !!t && t.type === ty; }
+    function expect(ty) { var t = peek(); if (!t || t.type !== ty) throw new SyntaxErr('Invalid syntax'); p++; return t; }
+    function factor() {
+      var t = peek();
+      if (!t) throw new SyntaxErr('Invalid syntax');
+      if (t.type === 'NUM') { p++; return { k: 'num', v: t.value }; }
+      if (t.type === 'ID') { p++; return { k: 'var', name: t.text }; }
+      if (t.type === 'LPAREN') { p++; var e = expression(); expect('RPAREN'); return e; }
+      throw new SyntaxErr('Invalid syntax');
+    }
+    function term() {
+      var l = factor();
+      while (at('MUL') || at('DIV')) { var op = tks[p++].type; l = { k: 'bin', op: op, l: l, r: factor() }; }
+      return l;
+    }
+    function expression() {
+      var l = term();
+      while (at('PLUS') || at('MINUS')) { var op = tks[p++].type; l = { k: 'bin', op: op, l: l, r: term() }; }
+      return l;
+    }
+    function valueOrChar() {
+      if (at('CHAR_LIT')) { var t = tks[p++]; return { k: 'char', ch: t.value }; }
+      return expression();
+    }
+    function end(node) { if (p < tks.length) { peek(); throw new SyntaxErr('Invalid syntax'); } return node; }
+
+    var t = peek();
+    if (t.type === 'HIMO') {
+      p++;
+      var name = expect('ID').text;
+      expect('ASSIGN');
+      return end({ k: 'decl', name: name, value: valueOrChar() });
+    }
+    if (t.type === 'ID' && tks.length > 1) {
+      p++;
+      var nx = peek();
+      p--;
+      if (nx && nx.type === 'ASSIGN') {
+        p += 2;
+        return end({ k: 'assign', name: t.text, value: valueOrChar() });
+      }
+    }
+    if (t.type === 'IPAKITA') {
+      p++;
+      if (at('STRING')) return end({ k: 'print', what: 'string', text: tks[p++].value });
+      if (at('CHAR_LIT')) return end({ k: 'print', what: 'char', ch: tks[p++].value });
+      return end({ k: 'print', what: 'expr', value: expression() });
+    }
+    return end({ k: 'expr', value: expression() });
+  }
+
+  /* ---------- MIPS64 instructions & encodings ---------- */
+  var I_OPC = { DADDIU: '011001', LUI: '001111', ORI: '001101', LD: '110111', SD: '111111' };
+  var FUNCT = { DADDU: '101101', DSUBU: '101111', DMULT: '011100', DDIV: '011110', MFLO: '010010', SYSCALL: '001100' };
+  function bits(n, w) { var s = (n >>> 0).toString(2); while (s.length < w) s = '0' + s; return s.slice(-w); }
+  function insText(x) {
+    switch (x.op) {
+      case 'DADDIU': return 'DADDIU r' + x.rt + ', r' + x.rs + ', ' + x.imm;
+      case 'LUI': return 'LUI r' + x.rt + ', ' + x.imm;
+      case 'ORI': return 'ORI r' + x.rt + ', r' + x.rs + ', ' + x.imm;
+      case 'LD': case 'SD': return x.op + ' r' + x.rt + ', ' + x.sym + '(r0)';
+      case 'DADDU': case 'DSUBU': return x.op + ' r' + x.rd + ', r' + x.rs + ', r' + x.rt;
+      case 'DMULT': case 'DDIV': return x.op + ' r' + x.rs + ', r' + x.rt;
+      case 'MFLO': return 'MFLO r' + x.rd;
+      case 'SYSCALL': return 'SYSCALL 0';
+    }
+  }
+  function encode(x) {
+    var f;
+    if (I_OPC[x.op]) {
+      f = [['opcode', I_OPC[x.op]], ['rs', bits(x.rs || 0, 5)], ['rt', bits(x.rt || 0, 5)], ['immediate', bits((x.imm || 0) & 0xFFFF, 16)]];
+    } else {
+      f = [['opcode', '000000'], ['rs', bits(x.rs || 0, 5)], ['rt', bits(x.rt || 0, 5)], ['rd', bits(x.rd || 0, 5)], ['shamt', '00000'], ['funct', FUNCT[x.op]]];
+    }
+    var all = f.map(function (a) { return a[1]; }).join('');
+    var hex = parseInt(all, 2).toString(16).toUpperCase();
+    while (hex.length < 8) hex = '0' + hex;
+    return { type: I_OPC[x.op] ? 'I' : 'R', fields: f.map(function (a) { return { name: a[0], bits: a[1] }; }), binary: all, hex: '0x' + hex };
+  }
+  function mkIns(o) { o.text = insText(o); o.enc = encode(o); return o; }
+
+  /* ---------- Whole program: parse, check, evaluate, generate ---------- */
+  function run(src) {
+    var lines = String(src).split('\n').map(function (l) { return l.replace(/\r$/, ''); });
+    var lineCount = (lines.length > 1 && lines[lines.length - 1] === '') ? lines.length - 1 : lines.length;
+    var toks = lines.map(lexLine);
+    var res = { output: [], errorLines: {}, tokenLines: [], asm: [], vars: [], counts: {} };
+    var vars = {}, order = [], parsed = 0, nTokens = 0;
+
+    for (var q = 0; q < lineCount; q++) {
+      var hasNl = q < lines.length - 1;
+      res.tokenLines.push({ line: q + 1, src: lines[q], toks: toks[q], newline: hasNl });
+      nTokens += toks[q].length + (hasNl ? 1 : 0);
+    }
+
+    function error(line, msg) {
+      res.output.push({ type: 'error', line: line, text: 'LINE ' + line + ': Sayop (' + msg + ')' });
+      res.errorLines[line] = true;
+    }
+    function comment(text) { res.asm.push({ kind: 'comment', text: text }); }
+
+    function finish() {
+      comment('; end of program');
+      res.asm.push({ kind: 'ins', ins: mkIns({ op: 'SYSCALL' }) });
+      res.vars = order.map(function (n) { return vars[n]; });
+      res.counts = {
+        tokens: nTokens,
+        parsed: parsed,
+        errors: res.output.filter(function (o) { return o.type === 'error'; }).length,
+        printed: res.output.filter(function (o) { return o.type === 'out'; }).length,
+        instructions: res.asm.filter(function (a) { return a.kind === 'ins'; }).length
+      };
+      res.outputS = buildOutputS(res);
+      res.text = res.output.map(function (o) { return o.text; }).join('\n');
+      return res;
+    }
+
+    function evalE(node, fail) {
+      if (node.k === 'num') return { isChar: false, v: node.v };
+      if (node.k === 'var') {
+        var vr = vars[node.name];
+        if (!vr) { fail('Undeclared variable ' + node.name); return { isChar: false, v: 0n }; }
+        return { isChar: vr.type === 'character', v: vr.value };
+      }
+      var a = evalE(node.l, fail), b = evalE(node.r, fail);
+      if (a.isChar || b.isChar) { fail('Cannot do arithmetic with a character'); return { isChar: false, v: 0n }; }
+      var v;
+      switch (node.op) {
+        case 'PLUS': v = a.v + b.v; break;
+        case 'MINUS': v = a.v - b.v; break;
+        case 'MUL': v = a.v * b.v; break;
+        default:
+          if (b.v === 0n) { fail('Division by zero'); return { isChar: false, v: 0n }; }
+          v = a.v / b.v;                       /* BigInt division rounds toward zero */
+      }
+      return { isChar: false, v: BigInt.asIntN(64, v) };
+    }
+    function show(val) { return val.isChar ? String.fromCharCode(Number(val.v)) : val.v.toString(); }
+
+    /* code for a value; returns its register */
+    function gen(node, ctx) {
+      var r;
+      if (node.k === 'num' || node.k === 'char') {
+        r = ++ctx.r;
+        var n = node.k === 'char' ? node.ch.charCodeAt(0) : Number(node.v & 0xFFFFFFFFn);
+        if (n > 32767) {
+          ctx.code.push(mkIns({ op: 'LUI', rt: r, rs: 0, imm: Math.floor(n / 65536) & 0xFFFF }));
+          ctx.code.push(mkIns({ op: 'ORI', rt: r, rs: r, imm: n & 0xFFFF }));
+        } else {
+          ctx.code.push(mkIns({ op: 'DADDIU', rt: r, rs: 0, imm: n }));
+        }
+        return r;
+      }
+      if (node.k === 'var') {
+        r = ++ctx.r;
+        ctx.code.push(mkIns({ op: 'LD', rt: r, rs: 0, imm: vars[node.name].address, sym: node.name }));
+        return r;
+      }
+      var a = gen(node.l, ctx), b = gen(node.r, ctx);
+      if (node.op === 'PLUS' || node.op === 'MINUS') {
+        r = ++ctx.r;
+        ctx.code.push(mkIns({ op: node.op === 'PLUS' ? 'DADDU' : 'DSUBU', rd: r, rs: a, rt: b }));
+      } else {
+        ctx.code.push(mkIns({ op: node.op === 'MUL' ? 'DMULT' : 'DDIV', rs: a, rt: b }));
+        r = ++ctx.r;
+        ctx.code.push(mkIns({ op: 'MFLO', rd: r }));
+      }
+      return r;
+    }
+    function emit(ln, srcLine, build) {
+      var ctx = { r: 0, code: [] };
+      build(ctx);
+      var head = '; LINE ' + ln + ': ' + srcLine.trim();
+      if (ctx.r > 25) { comment(head + '  (needs more than 25 registers; not translated)'); return; }
+      comment(head);
+      ctx.code.forEach(function (ins) { res.asm.push({ kind: 'ins', ins: ins, line: ln }); });
+    }
+
+    function statement(ln, srcLine, tk) {
+      var ast;
+      try { ast = parseLine(tk); }
+      catch (e) { if (e instanceof SyntaxErr) { error(ln, e.msg); return; } throw e; }
+
+      var first = null;
+      function fail(m) { if (!first) first = m; }
+      var val = null;
+      if (ast.k === 'decl' || ast.k === 'assign') {
+        val = ast.value.k === 'char' ? { isChar: true, v: BigInt(ast.value.ch.charCodeAt(0)) } : evalE(ast.value, fail);
+        if (!first) {
+          if (ast.k === 'decl') {
+            if (vars[ast.name]) fail(ast.name + ' already declared');
+          } else {
+            var vr = vars[ast.name];
+            if (!vr) fail('Undeclared variable ' + ast.name);
+            else if (vr.type === 'character' && !val.isChar) fail(ast.name + ' holds a character, not a number');
+            else if (vr.type === 'integer' && val.isChar) fail(ast.name + ' holds a number, not a character');
+          }
+        }
+      } else if (ast.k === 'expr' || (ast.k === 'print' && ast.what === 'expr')) {
+        val = evalE(ast.value, fail);
+      }
+      if (first) { error(ln, first); return; }
+
+      /* the line is valid: apply it, print, generate code */
+      if (ast.k === 'decl') {
+        vars[ast.name] = { name: ast.name, type: val.isChar ? 'character' : 'integer', value: val.v, address: order.length * 8, index: order.length };
+        order.push(ast.name);
+      } else if (ast.k === 'assign') {
+        vars[ast.name].value = val.v;
+      } else if (ast.k === 'print' && ast.what === 'string') {
+        res.output.push({ type: 'out', line: ln, text: ast.text });
+      } else if (ast.k === 'print' && ast.what === 'char') {
+        res.output.push({ type: 'out', line: ln, text: ast.ch });
+      } else {
+        res.output.push({ type: 'out', line: ln, text: show(val) });
+      }
+
+      if (ast.k === 'print' && ast.what !== 'expr') {
+        comment('; LINE ' + ln + ': ' + srcLine.trim() + '  (printing is not translated)');
+      } else if (ast.k === 'decl' || ast.k === 'assign') {
+        emit(ln, srcLine, function (ctx) {
+          var r = gen(ast.value, ctx);
+          var v = vars[ast.name];
+          ctx.code.push(mkIns({ op: 'SD', rt: r, rs: 0, imm: v.address, sym: ast.name }));
+        });
+      } else {
+        emit(ln, srcLine, function (ctx) { gen(ast.value, ctx); });
+      }
+    }
+
+    /* <program> -> sugod <newline> <body> tapos */
+    var t0 = toks[0];
+    if (!t0.length || t0[0].type !== 'SUGOD') { error(1, 'Program must start with sugod'); return finish(); }
+    parsed = 1;
+    if (t0.length > 1) error(1, t0[1].type === 'BAD' ? t0[1].msg : 'Invalid syntax');
+
+    var i, found = false;
+    for (i = 1; i < lineCount; i++) {
+      var tk = toks[i], ln = i + 1;
+      parsed++;
+      if (!tk.length) continue;
+      if (tk[0].type === 'TAPOS') {
+        found = true;
+        if (tk.length > 1) { error(ln, tk[1].type === 'BAD' ? tk[1].msg : 'Code after tapos'); return finish(); }
+        break;
+      }
+      statement(ln, lines[i], tk);
+    }
+    if (!found) { error(Math.max(lineCount, 1), 'Missing tapos'); return finish(); }
+    for (var j = i + 1; j < lineCount; j++) {
+      if (toks[j].length) { error(j + 1, 'Code after tapos'); return finish(); }
+    }
+    return finish();
+  }
+
+  /* ---------- EduMIPS64 file ---------- */
+  function pad(s, w) { while (s.length < w) s += ' '; return s; }
+  function edu(ins) {
+    var t = ins.text, sp = t.indexOf(' ');
+    return '    ' + (sp < 0 ? t.toLowerCase() : t.slice(0, sp).toLowerCase() + t.slice(sp));
+  }
+  function buildOutputS(res) {
+    var out = ['; Tagbis -> MIPS64, generated for EduMIPS64', '.data'];
+    res.vars.forEach(function (v) {
+      var label = v.name + ': .space 8';
+      out.push(pad(label, 20) + ' ; address ' + v.address);
+    });
+    out.push('', '.code');
+    res.asm.forEach(function (a) { out.push(a.kind === 'comment' ? a.text : edu(a.ins)); });
+    return out.join('\n') + '\n';
+  }
+
+  return { lexLine: lexLine, parseLine: parseLine, run: run, encode: encode, mkIns: mkIns };
+})();
+if (typeof module !== 'undefined') module.exports = Tagbis;
+</script>
+
+<script>
+/* ===================== User interface ===================== */
+(function () {
+  'use strict';
+  var EXAMPLES = {
+    sample: 'sugod\nhimo x = 10\nhimo y = (x + 5) * 2\nhimo grado = \'A\'\ny = y / 3\nx = x - 4\ngrado = \'B\'\nipakita "Kumusta, Tagbis!"\nipakita grado\nipakita x + y * 2\ntapos\n',
+    average: 'sugod\nhimo g1 = 88\nhimo g2 = 92\nhimo g3 = 79\nhimo g4 = 95\nhimo kabuuan = g1 + g2 + g3 + g4\nhimo average = kabuuan / 4\nhimo marka = \'P\'\nipakita "Kabuuan sa mga grado:"\nipakita kabuuan\nipakita "Average:"\nipakita average\nipakita "Marka:"\nipakita marka\ntapos\n',
+    hello: 'sugod\nipakita "Kumusta, Kalibutan!"\ntapos\n',
+    errors: 'sugod\nhimo x = 10\nhimo c = \'A\'\nipakita \'Z\'\nipakita luna\nc + 1\nx = \'B\'\nc = 5\nhimo x = 2\nhimo d = \'AB\'\nhimo e = \'\'\nhimo f = 3.5\nipakita 8 / 0\nhimo g = 4;\nipakita "no end\nhimo = 5\n2 + 3 * 4\ntapos\n'
+  };
+  var CODE_KEY = 'tagbis.code', THEME_KEY = 'tagbis.theme';
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  var src = $('src'), hl = $('hl'), gutter = $('gutter');
+  var errorLines = {};
+  var last = null;
+
+  /* theme */
+  var savedTheme = load(THEME_KEY);
+  if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+  $('themeBtn').addEventListener('click', function () {
+    var cur = document.documentElement.getAttribute('data-theme');
+    if (!cur) cur = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    var next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    save(THEME_KEY, next);
+  });
+
+  /* syntax highlighting */
+  var CLS = { SUGOD: 'kw', TAPOS: 'kw', HIMO: 'kw', IPAKITA: 'kw', STRING: 'str', CHAR_LIT: 'str', NUM: 'num',
+    ASSIGN: 'op', PLUS: 'op', MINUS: 'op', MUL: 'op', DIV: 'op', LPAREN: 'op', RPAREN: 'op', BAD: 'bad' };
+  function paint() {
+    var lines = src.value.split('\n');
+    hl.innerHTML = lines.map(function (l) {
+      var t = Tagbis.lexLine(l), p = 0, h = '';
+      t.forEach(function (k) {
+        h += esc(l.slice(p, k.start));
+        var c = CLS[k.type];
+        h += c ? '<span class="t-' + c + '">' + esc(l.slice(k.start, k.end)) + '</span>' : esc(l.slice(k.start, k.end));
+        p = k.end;
+      });
+      return h + esc(l.slice(p));
+    }).join('\n') + '\n ';
+    var g = '';
+    for (var i = 1; i <= lines.length; i++) g += '<div' + (errorLines[i] ? ' class="err"' : '') + '>' + i + '</div>';
+    gutter.innerHTML = g;
+    syncScroll();
+  }
+  function syncScroll() {
+    hl.style.transform = 'translate(' + (-src.scrollLeft) + 'px,' + (-src.scrollTop) + 'px)';
+    gutter.style.transform = 'translateY(' + (-src.scrollTop) + 'px)';
+  }
+  src.addEventListener('scroll', syncScroll);
+  src.addEventListener('input', function () { paint(); save(CODE_KEY, src.value); });
+  src.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      if (!document.execCommand || !document.execCommand('insertText', false, '    ')) {
+        src.setRangeText('    ', src.selectionStart, src.selectionEnd, 'end');
+        src.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runNow(); }
+  });
+
+  function setCode(code) { src.value = code; save(CODE_KEY, code); src.scrollTop = 0; src.scrollLeft = 0; }
+
+  function selectLine(n) {
+    var lines = src.value.split('\n');
+    var start = 0;
+    for (var i = 0; i < n - 1 && i < lines.length; i++) start += lines[i].length + 1;
+    var end = start + (lines[n - 1] || '').length;
+    src.focus();
+    src.setSelectionRange(start, end);
+    var lh = 22;
+    src.scrollTop = Math.max(0, (n - 1) * lh - src.clientHeight / 3);
+    syncScroll();
+  }
+
+  /* render results */
+  function setPhase(id, value, bad) {
+    var el = $(id);
+    el.querySelector('.ph-count').textContent = value;
+    el.classList.toggle('bad', !!bad);
+  }
+  var TOKEN_CLS = { SUGOD: 'kw', TAPOS: 'kw', HIMO: 'kw', IPAKITA: 'kw', STRING: 'lit', CHAR_LIT: 'lit', NUM: 'num', ID: '',
+    ASSIGN: 'op', PLUS: 'op', MINUS: 'op', MUL: 'op', DIV: 'op', LPAREN: 'op', RPAREN: 'op', BAD: 'bad' };
+  function chip(t) {
+    var showLex = t.type === 'ID' || t.type === 'NUM' || t.type === 'STRING' || t.type === 'CHAR_LIT' || t.type === 'BAD';
+    return '<span class="chip ' + TOKEN_CLS[t.type] + '" title="' + esc(t.text) + '">' + t.type + (showLex ? '<small>' + esc(t.text) + '</small>' : '') + '</span>';
+  }
+  function asmLine(a) {
+    if (a.kind === 'comment') return '<span class="pre">Assembly: </span><span class="cm">' + esc(a.text) + '</span>';
+    var t = a.ins.text, sp = t.indexOf(' ');
+    var body = sp < 0 ? '<span class="mn">' + t + '</span>' : '<span class="mn">' + t.slice(0, sp) + '</span>' + esc(t.slice(sp));
+    return '<span class="pre">Assembly: </span><span class="ins">    ' + body + '</span>';
+  }
+
+  function render(r) {
+    last = r;
+    errorLines = r.errorLines;
+    paint();
+
+    var out = $('output');
+    if (!r.output.length) out.innerHTML = '<div class="empty">No output.</div>';
+    else out.innerHTML = r.output.map(function (o) {
+      return o.type === 'error'
+        ? '<button type="button" class="err-line" data-line="' + o.line + '" title="Go to line ' + o.line + '">' + esc(o.text) + '</button>'
+        : '<div class="o-line">' + esc(o.text) + '</div>';
+    }).join('');
+    var st = $('outStatus');
+    if (r.counts.errors) { st.textContent = r.counts.errors + (r.counts.errors === 1 ? ' error' : ' errors'); st.className = 'out-status bad'; }
+    else { st.textContent = '✓ ran without errors'; st.className = 'out-status ok'; }
+
+    setPhase('ph1', r.counts.tokens);
+    setPhase('ph2', r.counts.parsed);
+    setPhase('ph3', r.counts.errors, r.counts.errors > 0);
+    setPhase('ph4', r.counts.printed);
+    setPhase('ph5', r.counts.instructions);
+
+    /* tokens */
+    $('tp-tokens').innerHTML = '<div class="tbl-wrap"><table><thead><tr><th>Line</th><th>Source</th><th>Tokens</th></tr></thead><tbody>' +
+      r.tokenLines.map(function (tl) {
+        var chips = tl.toks.map(chip).join('') + (tl.newline ? '<span class="chip nl">NEWLINE</span>' : '');
+        return '<tr' + (r.errorLines[tl.line] ? ' class="row-err"' : '') + '><td class="ln">' + tl.line + '</td><td class="src">' + esc(tl.src) + '</td><td><div class="chips">' + chips + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>';
+
+    /* assembly */
+    $('tp-asm').innerHTML = '<p class="note">Lines with errors produce no code. Registers restart at r1 on every line; variable i lives at address i×8.</p><pre class="asm">' + r.asm.map(asmLine).join('\n') + '</pre>';
+
+    /* binary */
+    var n = 0;
+    $('tp-bin').innerHTML = '<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Instruction</th><th>Type</th><th>Binary (32 bits)</th><th>Hex</th></tr></thead><tbody>' +
+      r.asm.filter(function (a) { return a.kind === 'ins'; }).map(function (a) {
+        var e = a.ins.enc;
+        n++;
+        return '<tr><td class="ln">' + n + '</td><td class="insn">' + esc(a.ins.text) + '</td><td><span class="type-badge type-' + e.type + '">' + e.type + '</span></td><td><div class="fields">' +
+          e.fields.map(function (f) { return '<span class="field f-' + f.name + '"><span class="fl">' + f.name + '</span><span class="fb">' + f.bits + '</span></span>'; }).join('') +
+          '</div></td><td class="hex">' + e.hex + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+
+    /* memory */
+    $('tp-mem').innerHTML = r.vars.length
+      ? '<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Final value</th><th>Address</th></tr></thead><tbody>' +
+        r.vars.map(function (v) {
+          var val = v.type === 'character' ? "'" + esc(String.fromCharCode(Number(v.value))) + "' <span class=\"muted\">(" + v.value + ')</span>' : esc(v.value.toString());
+          return '<tr><td class="mono"><b>' + esc(v.name) + '</b></td><td>' + v.type + '</td><td class="mono">' + val + '</td><td class="mono">' + v.address + ' <span class="muted">(0x' + v.address.toString(16).toUpperCase() + ')</span></td></tr>';
+        }).join('') + '</tbody></table></div>'
+      : '<p class="note">No variables yet. Create one with <span class="mono">himo x = 10</span>.</p>';
+
+    /* output.s */
+    $('fileText').innerHTML = r.outputS.split('\n').map(function (l) {
+      var c = l.indexOf(';');
+      if (/^\s*;/.test(l)) return '<span class="cm">' + esc(l) + '</span>';
+      if (c > 0) return esc(l.slice(0, c)) + '<span class="cm">' + esc(l.slice(c)) + '</span>';
+      return esc(l);
+    }).join('\n');
+  }
+
+  function runNow() { render(Tagbis.run(src.value)); }
+
+  $('output').addEventListener('click', function (e) {
+    var b = e.target.closest('.err-line');
+    if (b) selectLine(+b.getAttribute('data-line'));
+  });
+  $('runBtn').addEventListener('click', runNow);
+  $('clearBtn').addEventListener('click', function () {
+    setCode('sugod\n\ntapos\n');
+    runNow();
+    src.focus();
+    src.setSelectionRange(6, 6);
+  });
+  $('examples').addEventListener('change', function (e) {
+    var k = e.target.value;
+    if (EXAMPLES[k]) { setCode(EXAMPLES[k]); runNow(); }
+    e.target.selectedIndex = 0;
+  });
+
+  /* tabs */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  function selectTab(t) {
+    tabs.forEach(function (x) {
+      var on = x === t;
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+      x.tabIndex = on ? 0 : -1;
+      $(x.getAttribute('aria-controls')).hidden = !on;
+    });
+    try { sessionStorage.setItem('tagbis.tab', t.id); } catch (e) {}
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(t); });
+    t.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { var nt = tabs[(i + d + tabs.length) % tabs.length]; selectTab(nt); nt.focus(); }
+    });
+  });
+
+  /* copy / download */
+  var toastT;
+  function toast(msg) { var el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('show'); }, 1600); }
+  $('copyBtn').addEventListener('click', function () {
+    var text = last ? last.outputS : '';
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast('Copied output.s'); } catch (e) { toast('Copy failed'); }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast('Copied output.s'); }, fallback);
+    else fallback();
+  });
+  $('dlBtn').addEventListener('click', function () {
+    var blob = new Blob([last ? last.outputS : ''], { type: 'text/plain' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'output.s';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  /* start: saved code, or the sample program, already run */
+  var saved = load(CODE_KEY);
+  setCode(saved && saved.trim() ? saved : EXAMPLES.sample);
+  var savedTab = null;
+  try { savedTab = sessionStorage.getItem('tagbis.tab'); } catch (e) {}
+  if (savedTab && $(savedTab)) selectTab($(savedTab));
+  runNow();
+})();
+</script>
+</body>
+</html>

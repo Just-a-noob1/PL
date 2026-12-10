@@ -1,0 +1,16 @@
+sugod
+himo x = 10
+himo y = (x + 5) * 2
+himo grado = 'A'
+himo simbolo = '!'
+himo luna = ' '
+y = y / 3
+x = x - 4
+grado = 'B'
+ipakita "Kumusta, Tagbis!"
+ipakita grado
+ipakita simbolo
+ipakita x
+ipakita y
+ipakita x + y * 2
+tapos
