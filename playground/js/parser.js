@@ -29,7 +29,8 @@ function parseLine(lineTokens) {
   tokens = lineTokens;
   position = 0;
   const tree = parseStatement();
-  if (position < tokens.length) throw new Error("Invalid syntax");   // the statement must fill the whole line
+  // the statement must fill the whole line
+  if (position < tokens.length) throw new Error("Invalid syntax");
   return tree;
 }
 
@@ -37,7 +38,8 @@ function parseLine(lineTokens) {
 function parseStatement() {
   if (nextIs("HIMO")) return parseDeclaration();
   if (nextIs("IPAKITA")) return parsePrint();
-  if (nextIs("ID") && tokens.length > 1 && tokens[1].type === "ASSIGN") return parseAssignment();
+  const isAssignment = nextIs("ID") && tokens.length > 1 && tokens[1].type === "ASSIGN";
+  if (isAssignment) return parseAssignment();
   return { kind: "expression", value: parseExpression() };
 }
 
@@ -46,16 +48,20 @@ function parseDeclaration() {
   expect("HIMO");
   const name = expect("ID").text;
   expect("ASSIGN");
-  if (nextIs("CHAR_LIT")) return { kind: "declare", name: name, value: { kind: "character", value: takeToken().value } };
-  return { kind: "declare", name: name, value: parseExpression() };
+  let value;
+  if (nextIs("CHAR_LIT")) value = { kind: "character", value: takeToken().value };
+  else value = parseExpression();
+  return { kind: "declare", name: name, value: value };
 }
 
 // <assignment> -> <identifier> = <expression> | <identifier> = <character_literal>
 function parseAssignment() {
   const name = expect("ID").text;
   expect("ASSIGN");
-  if (nextIs("CHAR_LIT")) return { kind: "assign", name: name, value: { kind: "character", value: takeToken().value } };
-  return { kind: "assign", name: name, value: parseExpression() };
+  let value;
+  if (nextIs("CHAR_LIT")) value = { kind: "character", value: takeToken().value };
+  else value = parseExpression();
+  return { kind: "assign", name: name, value: value };
 }
 
 // <print_statement> -> ipakita <print_value>

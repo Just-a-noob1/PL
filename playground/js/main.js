@@ -5,7 +5,7 @@
 const STORAGE_KEY = "tagbis.code";
 const codeBox = document.getElementById("code");
 const gutter = document.getElementById("gutter");
-let lastResult = null;   // the result of the last run (Download output.s uses it)
+let lastResult = null;   // the result of the last run (downloadOutputS uses it)
 
 // runs the code in the editor and shows the result
 function run() {
@@ -23,13 +23,21 @@ function showLineNumbers() {
 
 // keeps the code in the browser, so it is still there next time
 function saveCode() {
-  try { localStorage.setItem(STORAGE_KEY, codeBox.value); } catch (error) { /* saving is blocked here: skip it */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, codeBox.value);
+  } catch (error) {
+    // this browser does not allow saving (for example in a private window): just skip it
+  }
 }
 
 // the saved code, or the sample program the first time
 function loadCode() {
   let saved = null;
-  try { saved = localStorage.getItem(STORAGE_KEY); } catch (error) { /* reading is blocked here */ }
+  try {
+    saved = localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    // this browser does not allow reading saved code: use the sample program
+  }
   if (saved === null || saved.trim() === "") return EXAMPLES.sample;
   return saved;
 }
@@ -43,15 +51,13 @@ function hasOwnCode() {
 function replaceCode(program) {
   if (hasOwnCode() && !confirm("Replace your code?")) return;
   codeBox.value = program;
-  codeBox.scrollTop = 0;
-  gutter.scrollTop = 0;
-  showLineNumbers();
-  saveCode();
+  codeBox.scrollTop = 0;   // back to the top (the line numbers follow it)
+  codeChanged();
   run();
 }
 
 // the code changed: new line numbers, and save it
-function onCodeChanged() {
+function codeChanged() {
   showLineNumbers();
   saveCode();
 }
@@ -64,6 +70,14 @@ function onKeyDown(event) {
   }
 }
 
+// saves the output.s of the last run as a file on the user's computer
+function downloadOutputS() {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([lastResult.outputS], { type: "text/plain" }));
+  link.download = "output.s";
+  link.click();
+}
+
 // an example was chosen in the menu
 function onExampleChosen(event) {
   replaceCode(EXAMPLES[event.target.value]);
@@ -71,19 +85,17 @@ function onExampleChosen(event) {
 }
 
 // connect the editor, the buttons and the tabs
-codeBox.addEventListener("input", onCodeChanged);
+codeBox.addEventListener("input", codeChanged);
 document.addEventListener("keydown", onKeyDown);
 document.getElementById("runButton").addEventListener("click", run);
 document.getElementById("examples").addEventListener("change", onExampleChosen);
+document.getElementById("downloadButton").addEventListener("click", downloadOutputS);
 
 // when the code scrolls, the line numbers scroll with it
 codeBox.addEventListener("scroll", function () { gutter.scrollTop = codeBox.scrollTop; });
 
 // Clear puts back the empty program
 document.getElementById("clearButton").addEventListener("click", function () { replaceCode(EMPTY_PROGRAM); });
-
-// Download saves the output.s of the last run
-document.getElementById("downloadButton").addEventListener("click", function () { downloadOutputS(lastResult.outputS); });
 
 // clicking a tab shows that tab
 for (const tab of document.querySelectorAll(".tab")) {
