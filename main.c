@@ -1,21 +1,17 @@
-/* main.c - starts a Tagbis program: main for tagbis.exe (a file or the keyboard), tagbis_run for the web page.
-   Phase: none itself; yyparse runs phases 1 to 5, then in IDE mode this file prints the VAR, ASM and COUNT lines.
-   CFG rules: none here; yyparse (made by Bison from tagbis.y) parses <program>. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "tagbis.tab.h"   /* yyparse, and the Value type */
+#include "tagbis.tab.h"   
 #include "codegen.h"
 
-struct yy_buffer_state *yy_scan_string(const char *text);   /* made by flex: the lexer reads this text */
+struct yy_buffer_state *yy_scan_string(const char *text);  
 
-extern int line_no, ide_mode, token_count;                /* defined in tagbis.y */
-extern int lines_parsed, lines_checked, lines_executed;   /* defined in tagbis.y: the phase 2, 3 and 4 counts */
-extern char *var_name[];                                  /* defined in tagbis.y: the variable table */
+extern int line_no, ide_mode, token_count;               
+extern int lines_parsed, lines_checked, lines_executed;  
+extern char *var_name[];                                 
 extern Value var_value[];
 extern int var_count;
 
-/* the program's lines (line n is source_lines[n - 1]); tagbis.y uses them for the headings in output.s */
 char **source_lines;
 
 /* keeps a copy of the program cut into lines: every newline becomes the end of a string */
@@ -53,7 +49,7 @@ static void print_ide_end(void) {
 /* runs a whole program from a string: phases 1 to 5 happen together while Bison parses */
 static void run_program(const char *source) {
     keep_source_lines(source);
-    yy_scan_string(source);   /* the lexer reads this string instead of a file */
+    yy_scan_string(source);   
     yyparse();
     gen_end_program(line_no);
     if (ide_mode) print_ide_end();
@@ -73,7 +69,7 @@ static char *read_program(const char *file_name) {
     int size = 1024, length = 0, c;
     char *text = malloc(size);
     while ((c = getc(file)) != EOF) {
-        if (length + 1 == size) {   /* full: make the string twice as big */
+        if (length + 1 == size) {   
             size = size * 2;
             text = realloc(text, size);
         }

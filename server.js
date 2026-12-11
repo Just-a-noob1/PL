@@ -1,6 +1,3 @@
-// server.js - serves the playground folder at http://localhost:3000, so the page can load tagbis.wasm.
-// Phase: none; it only sends files (all compiler work happens in C, inside tagbis.wasm).
-// CFG rules: none.  Run it with:  node server.js   then open http://localhost:3000
 const http = require("http");
 const fs = require("fs");
 const path = require("path");

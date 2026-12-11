@@ -1,13 +1,9 @@
-/* tagbis.y - the Tagbis parser: the grammar rules, with the semantic checks and execution in their actions.
-   Phases 2, 3 and 4 (and the calls to phase 5, codegen.c): all done while parsing.
-   CFG rules: <program>, <body>, <line>, <statement> and every rule below it, down to <factor>. */
-
 %code requires {
 /* a Tagbis value: a number or a character */
 typedef struct {
-    int is_char;   /* 1 = character, 0 = number           */
-    int n;         /* the number, or the character's code */
-    int reg;       /* phase 5: the register that holds it in the MIPS64 code */
+    int is_char;   
+    int n;         
+    int reg;       
 } Value;
 }
 
@@ -17,32 +13,30 @@ typedef struct {
 #include <limits.h>
 #include "codegen.h"
 
-int yylex(void);                 /* the lexer, made by flex from tagbis.l */
-void yyerror(const char *msg);   /* syntax errors, at the bottom of this file */
+int yylex(void);                 
+void yyerror(const char *msg);   
 
-int line_no = 1;      /* the line being read (counted by the lexer)     */
-int error_line = 0;   /* the line of the last error: one error per line */
-int seen_sugod = 0;   /* set to 1 by the lexer when it reads sugod      */
-int seen_tapos = 0;   /* set to 1 by the lexer when it reads tapos      */
-int ide_mode = 0;     /* 1 = print tagged lines for the web page (OUT, ERROR, ...); set by main.c */
-int token_count = 0;  /* phase 1 count: tokens read (counted by the lexer) */
+int line_no = 1;      
+int error_line = 0;   
+int seen_sugod = 0;   
+int seen_tapos = 0;   
+int ide_mode = 0;     
+int token_count = 0;  
 
-/* phase 2, 3 and 4 counts: statement lines parsed, checked without a semantic error, run without any error
-   (main.c prints them in IDE mode) */
+
 int lines_parsed = 0, lines_checked = 0, lines_executed = 0;
-static const char *error_phase = "";   /* the phase of the last error */
+static const char *error_phase = "";   
 
-/* the program's lines (line n is source_lines[n - 1]), for the headings in output.s */
-extern char **source_lines;   /* defined in main.c */
 
-/* the variable table: the name and value of each declared variable (main.c prints it in IDE mode) */
+extern char **source_lines;   
+
+
 #define MAX_VARS 256
 char *var_name[MAX_VARS];
 Value var_value[MAX_VARS];
 int var_count = 0;
 
-/* any phase: report an error, but only the first error of a line.
-   Normal mode: LINE n: Sayop (message). IDE mode: ERROR, line, phase, message. */
+
 static void report(const char *phase, const char *message) {
     if (error_line == line_no) return;
     if (ide_mode) printf("ERROR\t%d\t%s\t%s\n", line_no, phase, message);
@@ -63,13 +57,13 @@ void lex_error(const char *message) {
     report("lexical", message);
 }
 
-/* execution: print one line of program output (IDE mode puts OUT and a TAB in front) */
+/* execution: print one line of program output */
 static void print_output(const char *text) {
     if (ide_mode) printf("OUT\t");
     printf("%s\n", text);
 }
 
-/* the end of a statement line: count it (checked if it had no semantic error, executed if it had no error),
+/* the end of a statement line: count it,
    then hand its code to code generation */
 static void finish_line(void) {
     lines_parsed++;
@@ -88,7 +82,7 @@ static Value make_num(int n) {
     return v;
 }
 
-/* execution: a character value (n is its code, 0 to 255); code generation: it is loaded into a new register */
+/* execution: a character value; code generation: it is loaded into a new register */
 static Value make_char(char c) {
     int code = (unsigned char)c;
     Value v = { 1, code, gen_load_number(code) };
@@ -161,7 +155,7 @@ static void declare(char *name, Value v) {
 
 /* semantic: the variable must exist and keep its type; execution: change its value; code generation: SD */
 static void assign(char *name, Value v) {
-    if (error_line == line_no) return;   /* the value had an error */
+    if (error_line == line_no) return;   
     int i = find_var(name);
     if (i < 0)
         report_name("Undeclared variable %s", name);
@@ -190,7 +184,7 @@ static void assign(char *name, Value v) {
 %token <num> NUM
 %token <str> ID STRING
 %token <ch>  CHAR_LIT
-%token BAD                      /* bad input: the lexer has already reported it */
+%token BAD                     
 
 %type <val> expression term factor
 
@@ -280,6 +274,6 @@ factor
 void yyerror(const char *msg) {
     if (!seen_sugod)      report("syntax", "Program must start with sugod");
     else if (seen_tapos)  report("syntax", "Code after tapos");
-    else if (yychar == 0) report("syntax", "Missing tapos");   /* yychar 0 means the program has ended */
+    else if (yychar == 0) report("syntax", "Missing tapos");  
     else                  report("syntax", "Invalid syntax");
 }

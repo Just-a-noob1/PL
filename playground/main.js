@@ -1,7 +1,3 @@
-// main.js - the page: sends the program in the editor to C (tagbis.wasm) and shows the lines C prints.
-// Phase: none. All five phases run in C; this file only displays their results (no Tagbis rules here).
-// CFG rules: none.
-
 // the example programs in the Examples menu; each name matches an <option value="..."> in index.html
 const EXAMPLES = new Map([
   ["sample", `sugod
