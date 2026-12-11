@@ -132,39 +132,37 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
 
 
 /* Unqualified %code blocks.  */
-#line 14 "tagbis.y"
+#line 10 "tagbis.y"
 
 #include <stdio.h>
 #include <string.h>
 #include <limits.h>
 #include "codegen.h"
 
-int yylex(void);                 /* the lexer, made by flex from tagbis.l */
-void yyerror(const char *msg);   /* syntax errors, at the bottom of this file */
+int yylex(void);                 
+void yyerror(const char *msg);   
 
-int line_no = 1;      /* the line being read (counted by the lexer)     */
-int error_line = 0;   /* the line of the last error: one error per line */
-int seen_sugod = 0;   /* set to 1 by the lexer when it reads sugod      */
-int seen_tapos = 0;   /* set to 1 by the lexer when it reads tapos      */
-int ide_mode = 0;     /* 1 = print tagged lines for the web page (OUT, ERROR, ...); set by main.c */
-int token_count = 0;  /* phase 1 count: tokens read (counted by the lexer) */
+int line_no = 1;      
+int error_line = 0;   
+int seen_sugod = 0;   
+int seen_tapos = 0;   
+int ide_mode = 0;     
+int token_count = 0;  
 
-/* phase 2, 3 and 4 counts: statement lines parsed, checked without a semantic error, run without any error
-   (main.c prints them in IDE mode) */
+
 int lines_parsed = 0, lines_checked = 0, lines_executed = 0;
-static const char *error_phase = "";   /* the phase of the last error */
+static const char *error_phase = "";   
 
-/* the program's lines (line n is source_lines[n - 1]), for the headings in output.s */
-extern char **source_lines;   /* defined in main.c */
 
-/* the variable table: the name and value of each declared variable (main.c prints it in IDE mode) */
+extern char **source_lines;   
+
+
 #define MAX_VARS 256
 char *var_name[MAX_VARS];
 Value var_value[MAX_VARS];
 int var_count = 0;
 
-/* any phase: report an error, but only the first error of a line.
-   Normal mode: LINE n: Sayop (message). IDE mode: ERROR, line, phase, message. */
+
 static void report(const char *phase, const char *message) {
     if (error_line == line_no) return;
     if (ide_mode) printf("ERROR\t%d\t%s\t%s\n", line_no, phase, message);
@@ -185,13 +183,13 @@ void lex_error(const char *message) {
     report("lexical", message);
 }
 
-/* execution: print one line of program output (IDE mode puts OUT and a TAB in front) */
+/* execution: print one line of program output */
 static void print_output(const char *text) {
     if (ide_mode) printf("OUT\t");
     printf("%s\n", text);
 }
 
-/* the end of a statement line: count it (checked if it had no semantic error, executed if it had no error),
+/* the end of a statement line: count it,
    then hand its code to code generation */
 static void finish_line(void) {
     lines_parsed++;
@@ -210,7 +208,7 @@ static Value make_num(int n) {
     return v;
 }
 
-/* execution: a character value (n is its code, 0 to 255); code generation: it is loaded into a new register */
+/* execution: a character value; code generation: it is loaded into a new register */
 static Value make_char(char c) {
     int code = (unsigned char)c;
     Value v = { 1, code, gen_load_number(code) };
@@ -283,7 +281,7 @@ static void declare(char *name, Value v) {
 
 /* semantic: the variable must exist and keep its type; execution: change its value; code generation: SD */
 static void assign(char *name, Value v) {
-    if (error_line == line_no) return;   /* the value had an error */
+    if (error_line == line_no) return;   
     int i = find_var(name);
     if (i < 0)
         report_name("Undeclared variable %s", name);
@@ -297,7 +295,7 @@ static void assign(char *name, Value v) {
     }
 }
 
-#line 301 "tagbis.tab.c"
+#line 299 "tagbis.tab.c"
 
 #ifdef short
 # undef short
@@ -698,10 +696,10 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,   201,   201,   206,   207,   212,   213,   218,   219,   220,
-     225,   226,   227,   228,   234,   235,   240,   241,   246,   251,
-     252,   253,   258,   259,   260,   265,   266,   267,   272,   273,
-     274
+       0,   195,   195,   200,   201,   206,   207,   212,   213,   214,
+     219,   220,   221,   222,   228,   229,   234,   235,   240,   245,
+     246,   247,   252,   253,   254,   259,   260,   261,   266,   267,
+     268
 };
 #endif
 
@@ -1292,121 +1290,121 @@ yyreduce:
   switch (yyn)
     {
   case 7: /* line: statement NEWLINE  */
-#line 218 "tagbis.y"
+#line 212 "tagbis.y"
                                  { finish_line(); }
-#line 1298 "tagbis.tab.c"
+#line 1296 "tagbis.tab.c"
     break;
 
   case 9: /* line: error NEWLINE  */
-#line 220 "tagbis.y"
+#line 214 "tagbis.y"
                                  { yyerrok; gen_end_line(line_no, "", 1); }
-#line 1304 "tagbis.tab.c"
+#line 1302 "tagbis.tab.c"
     break;
 
   case 13: /* statement: expression  */
-#line 228 "tagbis.y"
+#line 222 "tagbis.y"
                                  { show((yyvsp[0].val)); }
-#line 1310 "tagbis.tab.c"
+#line 1308 "tagbis.tab.c"
     break;
 
   case 14: /* var_declaration: HIMO ID ASSIGN expression  */
-#line 234 "tagbis.y"
+#line 228 "tagbis.y"
                                  { declare((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1316 "tagbis.tab.c"
+#line 1314 "tagbis.tab.c"
     break;
 
   case 15: /* var_declaration: HIMO ID ASSIGN CHAR_LIT  */
-#line 235 "tagbis.y"
+#line 229 "tagbis.y"
                                  { declare((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1322 "tagbis.tab.c"
+#line 1320 "tagbis.tab.c"
     break;
 
   case 16: /* assignment: ID ASSIGN expression  */
-#line 240 "tagbis.y"
+#line 234 "tagbis.y"
                                  { assign((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1328 "tagbis.tab.c"
+#line 1326 "tagbis.tab.c"
     break;
 
   case 17: /* assignment: ID ASSIGN CHAR_LIT  */
-#line 241 "tagbis.y"
+#line 235 "tagbis.y"
                                  { assign((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1334 "tagbis.tab.c"
+#line 1332 "tagbis.tab.c"
     break;
 
   case 19: /* print_value: STRING  */
-#line 251 "tagbis.y"
+#line 245 "tagbis.y"
                                  { print_output((yyvsp[0].str)); }
-#line 1340 "tagbis.tab.c"
+#line 1338 "tagbis.tab.c"
     break;
 
   case 20: /* print_value: CHAR_LIT  */
-#line 252 "tagbis.y"
+#line 246 "tagbis.y"
                                  { show(make_char((yyvsp[0].ch))); }
-#line 1346 "tagbis.tab.c"
+#line 1344 "tagbis.tab.c"
     break;
 
   case 21: /* print_value: expression  */
-#line 253 "tagbis.y"
+#line 247 "tagbis.y"
                                  { show((yyvsp[0].val)); }
-#line 1352 "tagbis.tab.c"
+#line 1350 "tagbis.tab.c"
     break;
 
   case 22: /* expression: expression PLUS term  */
-#line 258 "tagbis.y"
+#line 252 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '+', (yyvsp[0].val)); }
-#line 1358 "tagbis.tab.c"
+#line 1356 "tagbis.tab.c"
     break;
 
   case 23: /* expression: expression MINUS term  */
-#line 259 "tagbis.y"
+#line 253 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '-', (yyvsp[0].val)); }
-#line 1364 "tagbis.tab.c"
+#line 1362 "tagbis.tab.c"
     break;
 
   case 24: /* expression: term  */
-#line 260 "tagbis.y"
+#line 254 "tagbis.y"
                                  { (yyval.val) = (yyvsp[0].val); }
-#line 1370 "tagbis.tab.c"
+#line 1368 "tagbis.tab.c"
     break;
 
   case 25: /* term: term MUL factor  */
-#line 265 "tagbis.y"
+#line 259 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '*', (yyvsp[0].val)); }
-#line 1376 "tagbis.tab.c"
+#line 1374 "tagbis.tab.c"
     break;
 
   case 26: /* term: term DIV factor  */
-#line 266 "tagbis.y"
+#line 260 "tagbis.y"
                                  { (yyval.val) = arith((yyvsp[-2].val), '/', (yyvsp[0].val)); }
-#line 1382 "tagbis.tab.c"
+#line 1380 "tagbis.tab.c"
     break;
 
   case 27: /* term: factor  */
-#line 267 "tagbis.y"
+#line 261 "tagbis.y"
                                  { (yyval.val) = (yyvsp[0].val); }
-#line 1388 "tagbis.tab.c"
+#line 1386 "tagbis.tab.c"
     break;
 
   case 28: /* factor: NUM  */
-#line 272 "tagbis.y"
+#line 266 "tagbis.y"
                                  { (yyval.val) = make_num((yyvsp[0].num)); }
-#line 1394 "tagbis.tab.c"
+#line 1392 "tagbis.tab.c"
     break;
 
   case 29: /* factor: ID  */
-#line 273 "tagbis.y"
+#line 267 "tagbis.y"
                                  { (yyval.val) = lookup((yyvsp[0].str)); }
-#line 1400 "tagbis.tab.c"
+#line 1398 "tagbis.tab.c"
     break;
 
   case 30: /* factor: LPAREN expression RPAREN  */
-#line 274 "tagbis.y"
+#line 268 "tagbis.y"
                                  { (yyval.val) = (yyvsp[-1].val); }
-#line 1406 "tagbis.tab.c"
+#line 1404 "tagbis.tab.c"
     break;
 
 
-#line 1410 "tagbis.tab.c"
+#line 1408 "tagbis.tab.c"
 
       default: break;
     }
@@ -1599,13 +1597,13 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 277 "tagbis.y"
+#line 271 "tagbis.y"
 
 
 /* syntax error: Bison calls this; its own message is replaced by a clearer one */
 void yyerror(const char *msg) {
-    if (!seen_sugod)      report("syntax", "Program must start with sugod");
-    else if (seen_tapos)  report("syntax", "Code after tapos");
-    else if (yychar == 0) report("syntax", "Missing tapos");   /* yychar 0 means the program has ended */
-    else                  report("syntax", "Invalid syntax");
+    if (!seen_sugod)      report("syntax", "Magsugod ang program sa sugod");
+    else if (seen_tapos)  report("syntax", "naay code human sa tapos");
+    else if (yychar == 0) report("syntax", "Walay tapos");  
+    else                  report("syntax", "Mali ang syntax");
 }

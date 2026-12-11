@@ -7,9 +7,10 @@
 #include <string.h>
 #include "tagbis.tab.h"
 
-extern int line_no, seen_sugod, seen_tapos;   /* defined in tagbis.y */
-extern int ide_mode, token_count;             /* defined in tagbis.y */
-void lex_error(const char *message);          /* defined in tagbis.y */
+/* defined in parser file */
+extern int line_no, seen_sugod, seen_tapos;   
+extern int ide_mode, token_count;             
+void lex_error(const char *message);          
 
 /* Bison reads one token ahead, so a new line is counted when the next token starts. */
 static int pending_nl = 0;
@@ -36,7 +37,7 @@ static const char *token_name(int type) {
     case CHAR_LIT: return "CHAR_LIT";
     case BAD:      return "BAD";
     }
-    return "?";   /* only if a token is added to %token but not here */
+    return "?";   
 }
 
 /* every token passes through here on its way to the parser: it is counted, and in IDE mode

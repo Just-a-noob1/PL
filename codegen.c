@@ -201,7 +201,7 @@ void gen_print_output_s(char *names[], int count) {
     printf("ASM\t.data\n");
     for (int i = 0; i < count; i++) {
         printf("ASM\t%s: .space 8", names[i]);
-        for (int k = strlen(names[i]) + 10; k < 20; k++) printf(" ");   /* pad so the comments line up */
+        for (int k = strlen(names[i]) + 10; k < 20; k++) printf(" ");   
         printf(" ; address %d\n", i * 8);
     }
     printf("ASM\t\n");

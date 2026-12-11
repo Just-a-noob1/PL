@@ -272,8 +272,8 @@ factor
 
 /* syntax error: Bison calls this; its own message is replaced by a clearer one */
 void yyerror(const char *msg) {
-    if (!seen_sugod)      report("syntax", "Program must start with sugod");
-    else if (seen_tapos)  report("syntax", "Code after tapos");
-    else if (yychar == 0) report("syntax", "Missing tapos");  
-    else                  report("syntax", "Invalid syntax");
+    if (!seen_sugod)      report("syntax", "Magsugod ang program sa sugod");
+    else if (seen_tapos)  report("syntax", "naay code human sa tapos");
+    else if (yychar == 0) report("syntax", "Walay tapos");  
+    else                  report("syntax", "Mali ang syntax");
 }
