@@ -1,9 +1,13 @@
+/* tagbis.y - the Tagbis parser (Bison): one rule for each rule of the Tagbis CFG.
+   Phases 2, 3 and 4: syntax analysis, semantic checks and execution, done while parsing.
+   Each rule also calls codegen.c (phase 5) to make the MIPS64 code. */
+
 %code requires {
-/* a Tagbis value: a number or a character */
+/* a Tagbis value: a number or a character (in tagbis.tab.h, so main.c can use it too) */
 typedef struct {
-    int is_char;   
-    int n;         
-    int reg;       
+    int is_char;   /* 1 = character, 0 = number */
+    int n;         /* the number, or the character's code */
+    int reg;       /* the register that holds it in the MIPS64 code */
 } Value;
 }
 
@@ -13,30 +17,23 @@ typedef struct {
 #include <limits.h>
 #include "codegen.h"
 
-int yylex(void);                 
-void yyerror(const char *msg);   
+int yylex(void);                  
+void yyerror(const char *msg);    
+extern char **source_lines;       
 
-int line_no = 1;      
-int error_line = 0;   
-int seen_sugod = 0;   
-int seen_tapos = 0;   
-int ide_mode = 0;     
-int token_count = 0;  
-
-
-int lines_parsed = 0, lines_checked = 0, lines_executed = 0;
+int line_no = 1;                  
+int error_line = 0;               
+int seen_sugod = 0, seen_tapos = 0;   
+int ide_mode = 0;                
+int token_count = 0, lines_parsed = 0, lines_checked = 0, lines_executed = 0;   
 static const char *error_phase = "";   
 
-
-extern char **source_lines;   
-
-
-#define MAX_VARS 256
+#define MAX_VARS 256              
 char *var_name[MAX_VARS];
 Value var_value[MAX_VARS];
 int var_count = 0;
 
-
+/* prints an error as LINE n: Sayop (message), but only the first error of a line */
 static void report(const char *phase, const char *message) {
     if (error_line == line_no) return;
     if (ide_mode) printf("ERROR\t%d\t%s\t%s\n", line_no, phase, message);
@@ -45,67 +42,66 @@ static void report(const char *phase, const char *message) {
     error_phase = phase;
 }
 
-/* semantic error about a variable: the %s in format becomes the variable's name */
+/* a semantic error with a variable's name in it: the %s in format becomes the name */
 static void report_name(const char *format, const char *name) {
     char message[100];
     snprintf(message, sizeof message, format, name);
     report("semantic", message);
 }
 
-/* lexical error: called by the lexer (tagbis.l) */
+/* a lexical error (tagbis.l calls this) */
 void lex_error(const char *message) {
     report("lexical", message);
 }
 
-/* execution: print one line of program output */
+/* prints one line of program output (the web page needs OUT in front of it) */
 static void print_output(const char *text) {
     if (ide_mode) printf("OUT\t");
     printf("%s\n", text);
 }
 
-/* the end of a statement line: count it,
-   then hand its code to code generation */
+/* prints a value, unless its line had an error */
+static void show(Value v) {
+    char text[20];
+    if (error_line == line_no) return;
+    if (v.is_char) sprintf(text, "%c", v.n);
+    else           sprintf(text, "%d", v.n);
+    print_output(text);
+}
+
+/* the end of a statement line: count it, then give its code to codegen.c */
 static void finish_line(void) {
     lines_parsed++;
-    if (error_line != line_no) {
+    if (error_line != line_no) {                          /* no error: checked and executed */
         lines_checked++;
         lines_executed++;
-    } else if (strcmp(error_phase, "execution") == 0) {
+    } else if (strcmp(error_phase, "execution") == 0) {   /* an execution error: it was checked */
         lines_checked++;
     }
     gen_end_line(line_no, source_lines[line_no - 1], error_line == line_no);
 }
 
-/* execution: a number value; code generation: it is loaded into a new register */
+/* a number value, loaded into a new register */
 static Value make_num(int n) {
     Value v = { 0, n, gen_load_number(n) };
     return v;
 }
 
-/* execution: a character value; code generation: it is loaded into a new register */
+/* a character value (its code, 0 to 255), loaded into a new register */
 static Value make_char(char c) {
     int code = (unsigned char)c;
     Value v = { 1, code, gen_load_number(code) };
     return v;
 }
 
-/* execution: print a value, unless this line had an error */
-static void show(Value v) {
-    char text[20];
-    if (error_line == line_no) return;
-    if (v.is_char) snprintf(text, sizeof text, "%c", v.n);
-    else           snprintf(text, sizeof text, "%d", v.n);
-    print_output(text);
-}
-
-/* semantic: the position of a variable in the table, or -1 if it is not there */
+/* the place of a variable in the table, or -1 if it is not there */
 static int find_var(const char *name) {
     for (int i = 0; i < var_count; i++)
         if (strcmp(var_name[i], name) == 0) return i;
     return -1;
 }
 
-/* semantic: a variable must be declared before it is used; execution: its value; code generation: LD */
+/* a variable's value: it must be declared first; the code loads it from memory (LD) */
 static Value lookup(const char *name) {
     int i = find_var(name);
     if (i < 0) {
@@ -117,35 +113,33 @@ static Value lookup(const char *name) {
     return v;
 }
 
-/* + - * /: a character is a semantic error; division by zero and overflow are execution errors;
-   code generation: one instruction, and the answer stays in a's register */
+/* + - * / : no characters, no division by zero, and the answer must fit in 32 bits */
 static Value arith(Value a, char op, Value b) {
-    long long x = a.n, y = b.n;   /* 64 bits, so the true result fits before the range check */
-    long long result = 0;         /* stays 0 if there is an error */
+    long long x = a.n, y = b.n, result = 0;   /* 64 bits, so a too-big answer can still be checked */
     gen_arith(op, a.reg, b.reg);
     if (a.is_char || b.is_char)   report("semantic", "Cannot do arithmetic with a character");
     else if (op == '/' && y == 0) report("execution", "Division by zero");
     else if (op == '+') result = x + y;
     else if (op == '-') result = x - y;
     else if (op == '*') result = x * y;
-    else                result = x / y;   /* C rounds toward zero: 7 / 2 = 3 */
+    else                result = x / y;   /* rounds toward zero: 7 / 2 = 3 */
     if (result < INT_MIN || result > INT_MAX) {
         report("execution", "Number too big");
         result = 0;
     }
-    a.is_char = 0;        /* the answer is a number, */
-    a.n = (int)result;    /* and a.reg still holds it */
+    a.is_char = 0;   /* the answer is a number, and it stays in a's register */
+    a.n = result;
     return a;
 }
 
-/* semantic: the name must be new and the table must have room; execution: store it; code generation: SD */
+/* himo: the name must be new and the table must have room; then the value is stored (SD) */
 static void declare(char *name, Value v) {
-    if (error_line == line_no) return;   /* the value had an error */
-    if (find_var(name) >= 0)
+    if (error_line == line_no) return;   /* the value already had an error */
+    if (find_var(name) >= 0) {
         report_name("%s already declared", name);
-    else if (var_count >= MAX_VARS)
+    } else if (var_count >= MAX_VARS) {
         report("semantic", "Too many variables");
-    else {
+    } else {
         var_name[var_count] = name;
         var_value[var_count] = v;
         gen_store(v.reg, name, var_count * 8);
@@ -153,127 +147,104 @@ static void declare(char *name, Value v) {
     }
 }
 
-/* semantic: the variable must exist and keep its type; execution: change its value; code generation: SD */
+/* =: the variable must exist and keep its type; then the value is stored (SD) */
 static void assign(char *name, Value v) {
-    if (error_line == line_no) return;   
+    if (error_line == line_no) return;   /* the value already had an error */
     int i = find_var(name);
-    if (i < 0)
+    if (i < 0) {
         report_name("Undeclared variable %s", name);
-    else if (var_value[i].is_char && !v.is_char)
+    } else if (var_value[i].is_char && !v.is_char) {
         report_name("%s holds a character, not a number", name);
-    else if (!var_value[i].is_char && v.is_char)
+    } else if (!var_value[i].is_char && v.is_char) {
         report_name("%s holds a number, not a character", name);
-    else {
+    } else {
         var_value[i] = v;
         gen_store(v.reg, name, i * 8);
     }
 }
 }
 
-/* what a token or a rule carries (see %token and %type below) */
-%union {
-    int   num;
-    char *str;
-    char  ch;
-    Value val;
-}
+/* what each token or rule carries */
+%union { int num; char *str; char ch; Value val; }
 
-/* tokens from the lexer */
-%token SUGOD TAPOS HIMO IPAKITA
-%token ASSIGN PLUS MINUS MUL DIV LPAREN RPAREN NEWLINE
+%token SUGOD TAPOS HIMO IPAKITA ASSIGN PLUS MINUS MUL DIV LPAREN RPAREN NEWLINE
 %token <num> NUM
 %token <str> ID STRING
 %token <ch>  CHAR_LIT
-%token BAD                     
-
-%type <val> expression term factor
+%token BAD                        /* bad input: the lexer already reported it */
+%type  <val> expression term factor
 
 %%
 
 /* <program> -> sugod <newline> <body> tapos <end_lines> */
-program
-    : SUGOD NEWLINE body TAPOS end_lines
-    ;
+program : SUGOD NEWLINE body TAPOS end_lines ;
 
-/* <end_lines> -> <newline> <end_lines> | empty (blank lines allowed after tapos) */
-end_lines
-    : NEWLINE end_lines
-    | /* empty */
-    ;
+/* <end_lines> -> <newline> <end_lines> | empty   (blank lines allowed after tapos) */
+end_lines : NEWLINE end_lines
+          | /* empty */
+          ;
 
 /* <body> -> <line> <body> | empty */
-body
-    : line body
-    | /* empty */
-    ;
+body : line body
+     | /* empty */
+     ;
 
 /* <line> -> <statement> <newline> | <newline> */
-line
-    : statement NEWLINE          { finish_line(); }
-    | NEWLINE
-    | error NEWLINE              { yyerrok; gen_end_line(line_no, "", 1); }   /* skip a bad line and its code */
-    ;
+line : statement NEWLINE   { finish_line(); }
+     | NEWLINE
+     | error NEWLINE       { yyerrok; gen_end_line(line_no, "", 1); }   /* a bad line: skip it */
+     ;
 
 /* <statement> -> <var_declaration> | <assignment> | <print_statement> | <expression> */
-statement
-    : var_declaration
-    | assignment
-    | print_statement
-    | expression                 { show($1); }   /* a line with only an expression prints it */
-    ;
+statement : var_declaration
+          | assignment
+          | print_statement
+          | expression     { show($1); }   /* a line with only an expression prints it */
+          ;
 
-/* <var_declaration> -> himo <identifier> = <expression>
-                      | himo <identifier> = <character_literal> */
-var_declaration
-    : HIMO ID ASSIGN expression  { declare($2, $4); }
-    | HIMO ID ASSIGN CHAR_LIT    { declare($2, make_char($4)); }
-    ;
+/* <var_declaration> -> himo <identifier> = <expression> | himo <identifier> = <character_literal> */
+var_declaration : HIMO ID ASSIGN expression   { declare($2, $4); }
+                | HIMO ID ASSIGN CHAR_LIT     { declare($2, make_char($4)); }
+                ;
 
 /* <assignment> -> <identifier> = <expression> | <identifier> = <character_literal> */
-assignment
-    : ID ASSIGN expression       { assign($1, $3); }
-    | ID ASSIGN CHAR_LIT         { assign($1, make_char($3)); }
-    ;
+assignment : ID ASSIGN expression   { assign($1, $3); }
+           | ID ASSIGN CHAR_LIT     { assign($1, make_char($3)); }
+           ;
 
 /* <print_statement> -> ipakita <print_value> */
-print_statement
-    : IPAKITA print_value
-    ;
+print_statement : IPAKITA print_value ;
 
 /* <print_value> -> <string_literal> | <character_literal> | <expression> */
-print_value
-    : STRING                     { print_output($1); }   /* the lexer removed the quotes */
-    | CHAR_LIT                   { show(make_char($1)); }
-    | expression                 { show($1); }
-    ;
+print_value : STRING       { print_output($1); }   /* the lexer already removed the quotes */
+            | CHAR_LIT     { show(make_char($1)); }
+            | expression   { show($1); }
+            ;
 
 /* <expression> -> <expression> + <term> | <expression> - <term> | <term> */
-expression
-    : expression PLUS term       { $$ = arith($1, '+', $3); }
-    | expression MINUS term      { $$ = arith($1, '-', $3); }
-    | term                       { $$ = $1; }
-    ;
+expression : expression PLUS term    { $$ = arith($1, '+', $3); }
+           | expression MINUS term   { $$ = arith($1, '-', $3); }
+           | term                    { $$ = $1; }
+           ;
 
 /* <term> -> <term> * <factor> | <term> / <factor> | <factor> */
-term
-    : term MUL factor            { $$ = arith($1, '*', $3); }
-    | term DIV factor            { $$ = arith($1, '/', $3); }
-    | factor                     { $$ = $1; }
-    ;
+term : term MUL factor   { $$ = arith($1, '*', $3); }
+     | term DIV factor   { $$ = arith($1, '/', $3); }
+     | factor            { $$ = $1; }
+     ;
 
 /* <factor> -> <integer> | <identifier> | ( <expression> ) */
-factor
-    : NUM                        { $$ = make_num($1); }
-    | ID                         { $$ = lookup($1); }
-    | LPAREN expression RPAREN   { $$ = $2; }
-    ;
+factor : NUM                        { $$ = make_num($1); }
+       | ID                         { $$ = lookup($1); }
+       | LPAREN expression RPAREN   { $$ = $2; }
+       ;
 
 %%
 
-/* syntax error: Bison calls this; its own message is replaced by a clearer one */
+/* a syntax error: Bison calls this, and we print a clearer message than Bison's own */
 void yyerror(const char *msg) {
     if (!seen_sugod)      report("syntax", "Magsugod ang program sa sugod");
     else if (seen_tapos)  report("syntax", "naay code human sa tapos");
-    else if (yychar == 0) report("syntax", "Walay tapos");  
+    else if (yychar == 0) report("syntax", "Walay tapos");   /* yychar 0 = the file has ended */
     else                  report("syntax", "Mali ang syntax");
 }

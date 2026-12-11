@@ -45,13 +45,13 @@
 extern int yydebug;
 #endif
 /* "%code requires" blocks.  */
-#line 1 "tagbis.y"
+#line 5 "tagbis.y"
 
-/* a Tagbis value: a number or a character */
+/* a Tagbis value: a number or a character (in tagbis.tab.h, so main.c can use it too) */
 typedef struct {
-    int is_char;   
-    int n;         
-    int reg;       
+    int is_char;   /* 1 = character, 0 = number */
+    int n;         /* the number, or the character's code */
+    int reg;       /* the register that holds it in the MIPS64 code */
 } Value;
 
 #line 58 "tagbis.tab.h"
@@ -90,14 +90,10 @@ typedef struct {
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 174 "tagbis.y"
+#line 168 "tagbis.y"
+ int num; char *str; char ch; Value val; 
 
-    int   num;
-    char *str;
-    char  ch;
-    Value val;
-
-#line 101 "tagbis.tab.h"
+#line 97 "tagbis.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;
