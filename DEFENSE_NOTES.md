@@ -14,7 +14,7 @@ The rules are left-recursive (`<expression> -> <expression> - <term>`), so `10 -
 The lexer reads characters and groups them into tokens: `himo x = 10` becomes HIMO, ID, ASSIGN, NUM. It does not care about their order.
 The parser reads the tokens and checks that their order follows the grammar: after `himo` must come a name, then `=`, then a value.
 Lexer errors: Invalid Character, Decimals not allowed, Missing closing ", A character literal holds exactly one character, Number too big.
-Parser errors: Program must start with sugod, Missing tapos, Code after tapos, Invalid syntax.
+Parser errors: Magsugod ang program sa sugod, Walay tapos, naay code human sa tapos, Mali ang syntax.
 
 ### 4. What is a token?
 A token is the smallest piece of a program that has a meaning, together with its type. `himo x = 10` has the tokens HIMO, ID `x`, ASSIGN, NUM `10`, and then NEWLINE.
@@ -92,5 +92,5 @@ Release 6 removed HI and LO. `dmul r1, r1, r2` and `ddiv r1, r1, r2` put the ans
 Both are R-type (opcode `000000`). Their funct is `011100` (DMUL) and `011110` (DDIV), and their shamt is `00010`, which picks the low 64 bits of the product (DMUL) or the quotient (DDIV). With shamt `00011` the same funct would give the high part (DMUH) or the remainder (DMOD).
 
 ### Extra: why does `ipakita 5 5` print 5 before the error?
-Bison runs an action as soon as it has read enough of a line, before it reaches the mistake. After `ipakita 5` the print action has already run, so the line prints `5`, and then the second `5` gives `Invalid syntax`.
+Bison runs an action as soon as it has read enough of a line, before it reaches the mistake. After `ipakita 5` the print action has already run, so the line prints `5`, and then the second `5` gives `Mali ang syntax`.
 The terminal and the page show exactly the same thing, because both run the same C. Only the first error of a line is reported.

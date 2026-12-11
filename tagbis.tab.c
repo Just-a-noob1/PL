@@ -139,18 +139,18 @@ typedef enum yysymbol_kind_t yysymbol_kind_t;
 #include <limits.h>
 #include "codegen.h"
 
-int yylex(void);                  /* the lexer, made by flex from tagbis.l */
-void yyerror(const char *msg);    /* syntax errors, at the end of this file */
-extern char **source_lines;       /* the lines of the program (kept by main.c) */
+int yylex(void);                  
+void yyerror(const char *msg);    
+extern char **source_lines;       
 
-int line_no = 1;                  /* the line being read */
-int error_line = 0;               /* the line of the last error: only one error per line */
-int seen_sugod = 0, seen_tapos = 0;   /* set by the lexer, to choose a clearer syntax error */
-int ide_mode = 0;                 /* 1 = print tagged lines for the web page */
-int token_count = 0, lines_parsed = 0, lines_checked = 0, lines_executed = 0;   /* the phase counts */
-static const char *error_phase = "";   /* the phase of this line's error */
+int line_no = 1;                  
+int error_line = 0;               
+int seen_sugod = 0, seen_tapos = 0;   
+int ide_mode = 0;                
+int token_count = 0, lines_parsed = 0, lines_checked = 0, lines_executed = 0;   
+static const char *error_phase = "";   
 
-#define MAX_VARS 256              /* the variable table: the name and the value of each variable */
+#define MAX_VARS 256              
 char *var_name[MAX_VARS];
 Value var_value[MAX_VARS];
 int var_count = 0;

@@ -10,5 +10,5 @@ LINE 12: Sayop (Decimals not allowed)
 LINE 13: Sayop (Division by zero)
 LINE 14: Sayop (Invalid Character)
 LINE 15: Sayop (Missing closing ")
-LINE 16: Sayop (Invalid syntax)
+LINE 16: Sayop (Mali ang syntax)
 14

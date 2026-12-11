@@ -131,6 +131,6 @@ Older MIPS64 code uses DMULT/DDIV followed by MFLO instead, and a simulator that
 - **Numbers are 32-bit signed integers**, from -2147483648 to 2147483647. A bigger number in the code, or a calculation whose result is outside this range, gives `Number too big`.
 - **One error per line**, written as `LINE n: Sayop (message)`. The rest of that line is skipped; the other lines still run.
 - **At most 256 variables.** A variable keeps its type (number or character) forever.
-- **About 10,000 lines per program.** Bison's parser stack holds 10,000 entries, and the rule `<body> -> <line> <body>` keeps one entry for every line on it until `tapos`; a longer program stops with `Invalid syntax` near line 10,000.
+- **About 10,000 lines per program.** Bison's parser stack holds 10,000 entries, and the rule `<body> -> <line> <body>` keeps one entry for every line on it until `tapos`; a longer program stops with `Mali ang syntax` near line 10,000.
 - **Not in the language:** decimals, unary minus (write `0 - 5`), strings in variables, `if`, loops and comments.
 - **output.s translates only `himo` and `=`.** Printing (`ipakita`, or a line with only an expression) is not translated to MIPS64; it appears as a comment. A line that would need more than 25 registers is not translated either.
