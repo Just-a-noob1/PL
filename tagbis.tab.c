@@ -146,8 +146,6 @@ int line_no = 1;
 int error_line = 0;               
 int seen_sugod = 0, seen_tapos = 0;   
 int ide_mode = 0;                
-int token_count = 0, lines_parsed = 0, lines_checked = 0, lines_executed = 0;   
-static const char *error_phase = "";   
 
 #define MAX_VARS 256              
 char *var_name[MAX_VARS];
@@ -161,7 +159,6 @@ static void report(const char *phase, const char *message) {
     if (ide_mode) printf("ERROR\t%d\t%s\t%s\n", line_no, phase, message);
     else          printf("LINE %d: Sayop (%s)\n", line_no, message);
     error_line = line_no;
-    error_phase = phase;
 }
 
 /* a semantic error with a variable's name in it: the %s in format becomes the name */
@@ -193,15 +190,8 @@ static void show(Value v) {
     print_output(text);
 }
 
-/* the end of a statement line: count it, then give its code to codegen.c */
+/* the end of a statement line: give its code to codegen.c */
 static void finish_line(void) {
-    lines_parsed++;
-    if (error_line != line_no) {                          
-        lines_checked++;
-        lines_executed++;
-    } else if (strcmp(error_phase, "execution") == 0) {   
-        lines_checked++;
-    }
     gen_end_line(line_no, error_line == line_no);
 }
 
@@ -289,7 +279,7 @@ static void assign(char *name, Value v) {
     }
 }
 
-#line 293 "tagbis.tab.c"
+#line 283 "tagbis.tab.c"
 
 #ifdef short
 # undef short
@@ -630,16 +620,16 @@ union yyalloc
 /* YYFINAL -- State number of the termination state.  */
 #define YYFINAL  4
 /* YYLAST -- Last index in YYTABLE.  */
-#define YYLAST   50
+#define YYLAST   86
 
 /* YYNTOKENS -- Number of terminals.  */
 #define YYNTOKENS  20
 /* YYNNTS -- Number of nonterminals.  */
 #define YYNNTS  13
 /* YYNRULES -- Number of rules.  */
-#define YYNRULES  30
+#define YYNRULES  31
 /* YYNSTATES -- Number of states.  */
-#define YYNSTATES  50
+#define YYNSTATES  51
 
 /* YYMAXUTOK -- Last valid token kind.  */
 #define YYMAXUTOK   274
@@ -690,10 +680,10 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_uint8 yyrline[] =
 {
-       0,   180,   180,   183,   184,   188,   189,   193,   194,   195,
-     199,   200,   201,   202,   206,   207,   211,   212,   216,   219,
-     220,   221,   225,   226,   227,   231,   232,   233,   237,   238,
-     239
+       0,   172,   172,   175,   176,   177,   181,   182,   186,   187,
+     188,   192,   193,   194,   195,   199,   200,   204,   205,   209,
+     212,   213,   214,   218,   219,   220,   224,   225,   226,   230,
+     231,   232
 };
 #endif
 
@@ -724,12 +714,12 @@ yysymbol_name (yysymbol_kind_t yysymbol)
 }
 #endif
 
-#define YYPACT_NINF (-16)
+#define YYPACT_NINF (-31)
 
 #define yypact_value_is_default(Yyn) \
   ((Yyn) == YYPACT_NINF)
 
-#define YYTABLE_NINF (-7)
+#define YYTABLE_NINF (-31)
 
 #define yytable_value_is_error(Yyn) \
   0
@@ -738,11 +728,12 @@ yysymbol_name (yysymbol_kind_t yysymbol)
    STATE-NUM.  */
 static const yytype_int8 yypact[] =
 {
-      18,    13,    29,     1,   -16,    19,    21,     8,    26,   -16,
-     -16,    32,    39,     1,    33,   -16,   -16,   -16,    -5,    -1,
-     -16,   -16,    41,   -16,   -16,   -16,   -16,    -5,    27,    -4,
-      35,   -16,   -16,    26,    26,    26,    26,    16,   -16,   -16,
-      -5,    35,   -16,    -1,    -1,   -16,   -16,   -16,    -5,   -16
+      18,     6,    29,     1,   -31,    22,    27,    41,    70,   -31,
+     -31,    17,    46,     1,    40,   -31,   -31,   -31,    53,    24,
+     -31,   -31,    58,   -31,   -31,   -31,   -31,    60,    71,    -4,
+       9,   -31,   -31,    70,    70,    70,    70,    48,   -31,   -31,
+      62,   -31,     9,   -31,    31,    38,   -31,   -31,   -31,    64,
+     -31
 };
 
 /* YYDEFACT[STATE-NUM] -- Default reduction number in state STATE-NUM.
@@ -750,24 +741,25 @@ static const yytype_int8 yypact[] =
    means the default is an error.  */
 static const yytype_int8 yydefact[] =
 {
-       0,     0,     0,     0,     1,     0,     0,     0,     0,     8,
-      28,    29,     0,     0,     0,    10,    11,    12,    13,    24,
-      27,     9,     0,    29,    19,    20,    18,    21,     0,     0,
-       4,     5,     7,     0,     0,     0,     0,     0,    30,    17,
-      16,     4,     2,    22,    23,    25,    26,    15,    14,     3
+       0,     0,     0,     0,     1,     0,     0,     0,     0,     9,
+      29,     0,     0,     0,     0,    11,    12,    13,     0,     0,
+      28,    10,     0,    30,    20,    21,    19,     0,     0,     0,
+       0,     6,     8,     0,     0,     0,     0,     0,    31,    18,
+       0,     5,     0,     2,     0,     0,    26,    27,    16,     0,
+       3
 };
 
 /* YYPGOTO[NTERM-NUM].  */
 static const yytype_int8 yypgoto[] =
 {
-     -16,   -16,     5,    37,   -16,   -16,   -16,   -16,   -16,   -16,
-      -7,   -15,     9
+     -31,   -31,    13,    68,   -31,   -31,   -31,   -31,   -31,   -31,
+      -7,   -30,   -17
 };
 
 /* YYDEFGOTO[NTERM-NUM].  */
 static const yytype_int8 yydefgoto[] =
 {
-       0,     2,    42,    12,    13,    14,    15,    16,    17,    26,
+       0,     2,    43,    12,    13,    14,    15,    16,    17,    26,
       18,    19,    20
 };
 
@@ -776,22 +768,28 @@ static const yytype_int8 yydefgoto[] =
    number is the opposite.  If YYTABLE_NINF, syntax error.  */
 static const yytype_int8 yytable[] =
 {
-      27,    28,     5,    33,    34,    -6,     6,     7,     8,    35,
-      36,    10,    23,     8,    39,     9,    10,    11,    43,    44,
-       8,     1,    40,    10,    23,    24,    25,     3,     8,     4,
-      48,    10,    23,    21,    47,    33,    34,    22,     8,    29,
-      38,    10,    23,    30,    45,    46,    49,    32,    37,    41,
-      31
+      27,    28,     5,    44,    45,    -7,     6,     7,     8,    -4,
+      41,    10,    23,     8,    39,     9,    10,    11,    46,    47,
+       3,     1,    40,    42,    29,   -30,   -30,   -30,   -30,     4,
+      49,   -30,   -25,   -25,    35,    36,    21,   -25,   -25,   -23,
+     -23,    35,    36,    22,   -23,   -23,   -24,   -24,    35,    36,
+      30,   -24,   -24,     8,    32,    50,    10,    23,    24,    25,
+       8,    33,    34,    10,    23,    37,    48,   -14,    33,    34,
+      33,    34,    33,    34,   -22,     0,   -17,     0,   -15,    33,
+      34,    31,     8,     0,    38,    10,    23
 };
 
 static const yytype_int8 yycheck[] =
 {
-       7,     8,     1,     8,     9,     4,     5,     6,    12,    10,
-      11,    15,    16,    12,    18,    14,    15,    16,    33,    34,
-      12,     3,    29,    15,    16,    17,    18,    14,    12,     0,
-      37,    15,    16,    14,    18,     8,     9,    16,    12,     7,
-      13,    15,    16,     4,    35,    36,    41,    14,     7,    14,
-      13
+       7,     8,     1,    33,    34,     4,     5,     6,    12,     0,
+       1,    15,    16,    12,    18,    14,    15,    16,    35,    36,
+      14,     3,    29,    14,     7,     8,     9,    10,    11,     0,
+      37,    14,     8,     9,    10,    11,    14,    13,    14,     8,
+       9,    10,    11,    16,    13,    14,     8,     9,    10,    11,
+       4,    13,    14,    12,    14,    42,    15,    16,    17,    18,
+      12,     8,     9,    15,    16,     7,    18,    14,     8,     9,
+       8,     9,     8,     9,    14,    -1,    14,    -1,    14,     8,
+       9,    13,    12,    -1,    13,    15,    16
 };
 
 /* YYSTOS[STATE-NUM] -- The symbol kind of the accessing symbol of
@@ -802,25 +800,26 @@ static const yytype_int8 yystos[] =
       15,    16,    23,    24,    25,    26,    27,    28,    30,    31,
       32,    14,    16,    16,    17,    18,    29,    30,    30,     7,
        4,    23,    14,     8,     9,    10,    11,     7,    13,    18,
-      30,    14,    22,    31,    31,    32,    32,    18,    30,    22
+      30,     1,    14,    22,    31,    31,    32,    32,    18,    30,
+      22
 };
 
 /* YYR1[RULE-NUM] -- Symbol kind of the left-hand side of rule RULE-NUM.  */
 static const yytype_int8 yyr1[] =
 {
-       0,    20,    21,    22,    22,    23,    23,    24,    24,    24,
-      25,    25,    25,    25,    26,    26,    27,    27,    28,    29,
-      29,    29,    30,    30,    30,    31,    31,    31,    32,    32,
-      32
+       0,    20,    21,    22,    22,    22,    23,    23,    24,    24,
+      24,    25,    25,    25,    25,    26,    26,    27,    27,    28,
+      29,    29,    29,    30,    30,    30,    31,    31,    31,    32,
+      32,    32
 };
 
 /* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
 static const yytype_int8 yyr2[] =
 {
-       0,     2,     5,     2,     0,     2,     0,     2,     1,     2,
-       1,     1,     1,     1,     4,     4,     3,     3,     2,     1,
-       1,     1,     3,     3,     1,     3,     3,     1,     1,     1,
-       3
+       0,     2,     5,     2,     0,     1,     2,     0,     2,     1,
+       2,     1,     1,     1,     1,     4,     4,     3,     3,     2,
+       1,     1,     1,     3,     3,     1,     3,     3,     1,     1,
+       1,     3
 };
 
 
@@ -1283,122 +1282,128 @@ yyreduce:
   YY_REDUCE_PRINT (yyn);
   switch (yyn)
     {
-  case 7: /* line: statement NEWLINE  */
-#line 193 "tagbis.y"
+  case 5: /* end_lines: error  */
+#line 177 "tagbis.y"
+                  { YYABORT; }
+#line 1289 "tagbis.tab.c"
+    break;
+
+  case 8: /* line: statement NEWLINE  */
+#line 186 "tagbis.y"
                            { finish_line(); }
-#line 1290 "tagbis.tab.c"
+#line 1295 "tagbis.tab.c"
     break;
 
-  case 9: /* line: error NEWLINE  */
-#line 195 "tagbis.y"
+  case 10: /* line: error NEWLINE  */
+#line 188 "tagbis.y"
                            { yyerrok; gen_end_line(line_no, 1); }
-#line 1296 "tagbis.tab.c"
+#line 1301 "tagbis.tab.c"
     break;
 
-  case 13: /* statement: expression  */
-#line 202 "tagbis.y"
+  case 14: /* statement: expression  */
+#line 195 "tagbis.y"
                            { show((yyvsp[0].val)); }
-#line 1302 "tagbis.tab.c"
+#line 1307 "tagbis.tab.c"
     break;
 
-  case 14: /* var_declaration: HIMO ID ASSIGN expression  */
-#line 206 "tagbis.y"
+  case 15: /* var_declaration: HIMO ID ASSIGN expression  */
+#line 199 "tagbis.y"
                                               { declare((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1308 "tagbis.tab.c"
+#line 1313 "tagbis.tab.c"
     break;
 
-  case 15: /* var_declaration: HIMO ID ASSIGN CHAR_LIT  */
-#line 207 "tagbis.y"
+  case 16: /* var_declaration: HIMO ID ASSIGN CHAR_LIT  */
+#line 200 "tagbis.y"
                                               { declare((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1314 "tagbis.tab.c"
+#line 1319 "tagbis.tab.c"
     break;
 
-  case 16: /* assignment: ID ASSIGN expression  */
-#line 211 "tagbis.y"
+  case 17: /* assignment: ID ASSIGN expression  */
+#line 204 "tagbis.y"
                                     { assign((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1320 "tagbis.tab.c"
+#line 1325 "tagbis.tab.c"
     break;
 
-  case 17: /* assignment: ID ASSIGN CHAR_LIT  */
-#line 212 "tagbis.y"
+  case 18: /* assignment: ID ASSIGN CHAR_LIT  */
+#line 205 "tagbis.y"
                                     { assign((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1326 "tagbis.tab.c"
+#line 1331 "tagbis.tab.c"
     break;
 
-  case 19: /* print_value: STRING  */
-#line 219 "tagbis.y"
+  case 20: /* print_value: STRING  */
+#line 212 "tagbis.y"
                            { print_output((yyvsp[0].str)); gen_load_text((yyvsp[0].str)); }
-#line 1332 "tagbis.tab.c"
+#line 1337 "tagbis.tab.c"
     break;
 
-  case 20: /* print_value: CHAR_LIT  */
-#line 220 "tagbis.y"
+  case 21: /* print_value: CHAR_LIT  */
+#line 213 "tagbis.y"
                            { show(make_char((yyvsp[0].ch))); }
-#line 1338 "tagbis.tab.c"
+#line 1343 "tagbis.tab.c"
     break;
 
-  case 21: /* print_value: expression  */
-#line 221 "tagbis.y"
+  case 22: /* print_value: expression  */
+#line 214 "tagbis.y"
                            { show((yyvsp[0].val)); }
-#line 1344 "tagbis.tab.c"
+#line 1349 "tagbis.tab.c"
     break;
 
-  case 22: /* expression: expression PLUS term  */
-#line 225 "tagbis.y"
+  case 23: /* expression: expression PLUS term  */
+#line 218 "tagbis.y"
                                      { (yyval.val) = arith((yyvsp[-2].val), '+', (yyvsp[0].val)); }
-#line 1350 "tagbis.tab.c"
+#line 1355 "tagbis.tab.c"
     break;
 
-  case 23: /* expression: expression MINUS term  */
-#line 226 "tagbis.y"
+  case 24: /* expression: expression MINUS term  */
+#line 219 "tagbis.y"
                                      { (yyval.val) = arith((yyvsp[-2].val), '-', (yyvsp[0].val)); }
-#line 1356 "tagbis.tab.c"
+#line 1361 "tagbis.tab.c"
     break;
 
-  case 24: /* expression: term  */
-#line 227 "tagbis.y"
+  case 25: /* expression: term  */
+#line 220 "tagbis.y"
                                      { (yyval.val) = (yyvsp[0].val); }
-#line 1362 "tagbis.tab.c"
+#line 1367 "tagbis.tab.c"
     break;
 
-  case 25: /* term: term MUL factor  */
-#line 231 "tagbis.y"
+  case 26: /* term: term MUL factor  */
+#line 224 "tagbis.y"
                          { (yyval.val) = arith((yyvsp[-2].val), '*', (yyvsp[0].val)); }
-#line 1368 "tagbis.tab.c"
+#line 1373 "tagbis.tab.c"
     break;
 
-  case 26: /* term: term DIV factor  */
-#line 232 "tagbis.y"
+  case 27: /* term: term DIV factor  */
+#line 225 "tagbis.y"
                          { (yyval.val) = arith((yyvsp[-2].val), '/', (yyvsp[0].val)); }
-#line 1374 "tagbis.tab.c"
+#line 1379 "tagbis.tab.c"
     break;
 
-  case 27: /* term: factor  */
-#line 233 "tagbis.y"
+  case 28: /* term: factor  */
+#line 226 "tagbis.y"
                          { (yyval.val) = (yyvsp[0].val); }
-#line 1380 "tagbis.tab.c"
+#line 1385 "tagbis.tab.c"
     break;
 
-  case 28: /* factor: NUM  */
-#line 237 "tagbis.y"
+  case 29: /* factor: NUM  */
+#line 230 "tagbis.y"
                                     { (yyval.val) = make_num((yyvsp[0].num)); }
-#line 1386 "tagbis.tab.c"
+#line 1391 "tagbis.tab.c"
     break;
 
-  case 29: /* factor: ID  */
-#line 238 "tagbis.y"
+  case 30: /* factor: ID  */
+#line 231 "tagbis.y"
                                     { (yyval.val) = lookup((yyvsp[0].str)); }
-#line 1392 "tagbis.tab.c"
+#line 1397 "tagbis.tab.c"
     break;
 
-  case 30: /* factor: LPAREN expression RPAREN  */
-#line 239 "tagbis.y"
+  case 31: /* factor: LPAREN expression RPAREN  */
+#line 232 "tagbis.y"
                                     { (yyval.val) = (yyvsp[-1].val); }
-#line 1398 "tagbis.tab.c"
+#line 1403 "tagbis.tab.c"
     break;
 
 
-#line 1402 "tagbis.tab.c"
+#line 1407 "tagbis.tab.c"
 
       default: break;
     }
@@ -1591,7 +1596,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 242 "tagbis.y"
+#line 235 "tagbis.y"
 
 
 /* a syntax error: Bison calls this, and we print a clearer message than Bison's own */

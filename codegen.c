@@ -47,7 +47,6 @@ static char **data_lines;              /* the .data lines: variables and texts, 
 static int line_count = 0;
 static int code_count = 0;
 static int data_count = 0;
-int instruction_count = 0;
 
 static int next_register = 1;          /* one counter for the whole program: it only goes up */
 static int highest_register = 0;       /* the highest register used on this line */
@@ -283,7 +282,6 @@ static void keep_line_code(int line) {
     for (int i = 0; i < line_count; i++) {
         add_code_line(line_text[i]);
         if (ide_mode) printf("INS\t%d\t%s\n", line, line_info[i]);
-        instruction_count++;
     }
 }
 

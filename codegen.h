@@ -1,7 +1,5 @@
 #define MAX_REGISTER 31   /* MIPS64 has R0 to R31, and R0 is always 0 */
 
-extern int instruction_count;   
-
 int gen_load_number(int n);                               
 int gen_add_variable(const char *name);                   
 void gen_load_variable(int reg, const char *name, int address);

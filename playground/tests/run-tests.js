@@ -16,7 +16,8 @@ let failures = 0;
 const PROGRAMS = [
   [path.join(projectFolder, "input.tbs"), "input.txt"],
   [path.join(projectFolder, "errors.tbs"), "errors.txt"],
-  [path.join(__dirname, "limits.tbs"), "limits.txt"]
+  [path.join(__dirname, "limits.tbs"), "limits.txt"],
+  [path.join(__dirname, "syntax.tbs"), "syntax.txt"]   // a line with a syntax error changes nothing
 ];
 
 // the class sample program: its output.s is in expected/output.s, and REGISTERS is each variable's register

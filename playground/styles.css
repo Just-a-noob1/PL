@@ -20,17 +20,8 @@ header select, header button { padding: 8px 14px; border: 1px solid rgba(255, 25
 header select option { color: #141a2b; }
 header .run { background: #fcd116; border-color: #fcd116; color: #141a2b; }
 
-/* phase strip: five boxes; a box turns red when its phase found an error */
-.phases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0 16px; padding: 0; list-style: none; }
-.phases li { background: white; border: 1px solid #dde2ee; border-radius: 10px; padding: 10px 12px; }
-.phases b { display: block; font-size: 13px; color: #5b6478; }
-.phases .count { display: block; font-size: 24px; font-weight: 700; }
-.phases small { color: #8b93a7; }
-.phases li.bad { background: #fdecee; border-color: #ce1126; }
-.phases li.bad .count { color: #ce1126; }
-
-/* the two panels side by side: code and output */
-.panels { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+/* the two panels side by side: code and output (the top margin keeps them away from the header) */
+.panels { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-top: 20px; }
 .panel { background: white; border: 1px solid #dde2ee; border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
 .panel h2 { margin: 0; padding: 8px 14px; font-size: 13px; text-transform: uppercase; color: #5b6478; background: #f4f6fb; border-bottom: 1px solid #dde2ee; }
 
@@ -86,5 +77,4 @@ footer { padding: 24px 0; text-align: center; color: #5b6478; font-size: 13px; }
 /* small screens: one column */
 @media (max-width: 800px) {
   .panels, .cheat { grid-template-columns: 1fr; }
-  .phases { grid-template-columns: repeat(2, 1fr); }
 }

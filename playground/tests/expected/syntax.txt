@@ -1,0 +1,7 @@
+LINE 4: Sayop (Mali ang syntax)
+1
+3
+LINE 8: Sayop (Mali ang syntax)
+LINE 9: Sayop (Undeclared variable w)
+LINE 10: Sayop (Mali ang syntax)
+LINE 12: Sayop (naay code human sa tapos)

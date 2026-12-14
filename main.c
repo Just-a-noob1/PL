@@ -6,8 +6,7 @@
 
 struct yy_buffer_state *yy_scan_string(const char *text);  
 
-extern int line_no, ide_mode, token_count;               
-extern int lines_parsed, lines_checked, lines_executed;  
+extern int line_no, ide_mode;
 extern char *var_name[];                                 
 extern Value var_value[];
 extern int var_address[];
@@ -28,8 +27,6 @@ static void print_ide_end(void) {
     }
 
     gen_print_output_s();
-    printf("COUNT\t%d\t%d\t%d\t%d\t%d\n",
-           token_count, lines_parsed, lines_checked, lines_executed, instruction_count);
 }
 
 static void run_program(const char *source) {

@@ -3,7 +3,7 @@
 ### 1. What is a CFG, and where is it in your code?
 A CFG (context-free grammar) is a list of rules, called productions, that say which programs are allowed, for example `<term> -> <term> * <factor> | <term> / <factor> | <factor>`.
 In `tagbis.y`, each grammar rule is one production, with the production written in a comment above it. Bison turns these rules into the parser, `tagbis.tab.c`.
-`<end_lines>` is the production that allows blank lines after `tapos`. One thing in `tagbis.y` is not a production: `error NEWLINE` in `line`, which is Bison's error recovery (skip a bad line and carry on), not part of the language.
+`<end_lines>` is the production that allows blank lines after `tapos`. Two things in `tagbis.y` are not productions, but Bison's error recovery: `error NEWLINE` in `line` (skip a bad line and carry on) and `error` in `end_lines` (code after `tapos`: stop, so none of it runs).
 
 ### 2. Why does the grammar have expression, term and factor?
 They give `*` and `/` a higher precedence than `+` and `-`. A term is factors joined by `*` or `/`, and an expression is terms joined by `+` or `-`.
@@ -25,7 +25,7 @@ The **Tokens** tab shows every line with its tokens, from the TOKEN lines the le
 It checks meaning, not form: every variable is declared before use, no name is declared twice, a variable keeps its type (number or character), there is no arithmetic with a character, and there are at most 256 variables.
 In `tagbis.y` these checks are in `lookup`, `declare`, `assign` and the character check in `arith`. They look only at names and types.
 Execution is the rest of `arith`, which calculates, and `show`, which prints. Only execution can find `Division by zero` and `Number too big`, because those depend on the values, not on the types.
-Both happen during parsing, inside the grammar actions; each helper's comment says whether it does semantic or execution work. Every error is reported with its phase, so the page can turn the right box red.
+Both happen during parsing, inside the grammar actions; each helper's comment says whether it does semantic or execution work. Every error is reported with its phase: `tagbis.exe -ide` shows it in the ERROR line, like `ERROR 5 semantic Undeclared variable luna`.
 
 ### 6. Why is the web page also C?
 So there is only one compiler. Flex builds the lexer from `tagbis.l`, and Bison builds the parser from `tagbis.y`, as in the course.
@@ -78,11 +78,11 @@ Emscripten's compiler, `emcc`, compiles C to WebAssembly, the way gcc compiles C
 ### 12. How does the page talk to C?
 When I press Run, `main.js` calls `createTagbis` (from `tagbis.js`), which loads `tagbis.wasm`. Then it calls the C function `tagbis_run` (in `main.c`) with the program text, through `ccall`.
 `tagbis_run` sets `ide_mode = 1` and runs the whole compiler. Each line C prints with `printf` comes back to `main.js` through its `print` function.
-Each line starts with its kind, then fields separated by TAB: `OUT`, `ERROR`, `TOKEN`, `COUNT`, `INS`, `VAR`, `ASM`. `main.js` puts each kind in its place and decides nothing about Tagbis.
-For example, `ERROR 5 semantic Undeclared variable luna` is shown as `LINE 5: Sayop (Undeclared variable luna)` in red, and box 3 (Semantic) turns red.
+Each line starts with its kind, then fields separated by TAB: `OUT`, `ERROR`, `TOKEN`, `INS`, `VAR`, `ASM`. `main.js` puts each kind in its place and decides nothing about Tagbis.
+For example, `ERROR 5 semantic Undeclared variable luna` is shown as `LINE 5: Sayop (Undeclared variable luna)` in red.
 
 ### 13. Why a new module for every Run?
-C keeps its state in global variables: `line_no`, the variable table, the counts, the lexer's buffer. `tagbis.exe` starts fresh every time because each run is a new process.
+C keeps its state in global variables: `line_no`, the variable table, `next_register`, the lexer's buffer. `tagbis.exe` starts fresh every time because each run is a new process.
 A new module does the same for the page: new memory, with every global back to its starting value. When I ran a second program in the same module, it crashed with "memory access out of bounds".
 
 ### 14. Why server.js?
@@ -109,6 +109,8 @@ In older MIPS64, `DMULT R1, R2` puts the product in two special registers, HI an
 Release 6 removed HI and LO. `DMUL R3, R1, R2` and `DDIV R3, R1, R2` put the answer straight into R3, exactly like `DADDU R3, R1, R2`. So `+`, `-`, `*` and `/` each make one instruction in the same pattern: `answer = a op b`, with the answer in a new register.
 Both are R-type (opcode `000000`). Their funct is `011100` (DMUL) and `011110` (DDIV), and their shamt is `00010`, which picks the low 64 bits of the product (DMUL) or the quotient (DDIV). With shamt `00011` the same funct would give the high part (DMUH) or the remainder (DMOD).
 
-### Extra: why does `ipakita 5 5` print 5 before the error?
-Bison runs an action as soon as it has read enough of a line, before it reaches the mistake. After `ipakita 5` the print action has already run, so the line prints `5`, and then the second `5` gives `Mali ang syntax`.
+### Extra: what does a line with a syntax error change?
+Nothing: `ipakita 5 5` prints nothing, `himo x = 5 5` does not create `x`, and `x = y 5` keeps the old `x`. The line only gives `Mali ang syntax`.
+This is because of `%define lr.default-reduction consistent` in `tagbis.y`: after an expression, Bison reads the next token before it runs a rule, so it finds the second `5` before the print or the store. Without it, Bison ran the rule first, so `x = y 5` changed `x` although the line got no code in `output.s`.
+The exception is a mistake right after a character or a text. There, only one rule is possible, so Bison runs it without reading the next token: `c = 'B' 5` still changes `c`, and `ipakita "hoy" 5` still prints `hoy` before the error.
 The terminal and the page show exactly the same thing, because both run the same C. Only the first error of a line is reported.

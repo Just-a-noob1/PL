@@ -88,9 +88,9 @@ function parseVariable(fields) {
     register: fields[6] };   // like R5, or - when its line was not translated
 }
 
-// sorts the lines C printed by their first field (OUT, ERROR, TOKEN, COUNT, INS, VAR, ASM)
+// sorts the lines C printed by their first field (OUT, ERROR, TOKEN, INS, VAR, ASM)
 function parseLines(lines) {
-  const result = { output: [], errorPhases: [], tokens: [], counts: [], instructions: [], variables: [], asm: [] };
+  const result = { output: [], tokens: [], instructions: [], variables: [], asm: [] };
   for (const line of lines) {
     const fields = line.split("\t");
     const kind = fields[0];
@@ -98,12 +98,10 @@ function parseLines(lines) {
     if (kind === "ERROR") {
       const message = "LINE " + fields[1] + ": Sayop (" + textFrom(fields, 3) + ")";
       result.output.push({ type: "error", text: message });
-      result.errorPhases.push(fields[2]);
     }
     if (kind === "TOKEN") {
       result.tokens.push({ line: Number(fields[1]), type: fields[2], text: textFrom(fields, 3) });
     }
-    if (kind === "COUNT") result.counts = fields.slice(1);
     if (kind === "INS") result.instructions.push(parseInstruction(fields));
     if (kind === "VAR") result.variables.push(parseVariable(fields));
     if (kind === "ASM") result.asm.push(textFrom(fields, 1));
@@ -134,18 +132,6 @@ function showOutput(output) {
   for (const item of output) html += '<div class="' + item.type + '">' + escapeHtml(item.text) + "</div>";
   if (html === "") html = '<div class="note">No output.</div>';
   document.getElementById("output").innerHTML = html;
-}
-
-// the phase names C writes in its ERROR lines, for boxes 1 to 4 (code generation, box 5, never reports an error)
-const PHASE_NAMES = ["lexical", "syntax", "semantic", "execution"];
-
-// the phase strip: the five counts from C; a box is red when C reported an error of that phase
-function showPhases(counts, errorPhases) {
-  for (let i = 0; i < 5; i++) {
-    const box = document.getElementById("phase" + (i + 1));
-    box.querySelector(".count").textContent = counts[i];
-    box.classList.toggle("bad", i < 4 && errorPhases.includes(PHASE_NAMES[i]));
-  }
 }
 
 // the token types whose text is shown next to the type in the Tokens tab (a display choice only)
@@ -200,7 +186,6 @@ function showMemory(variables) {
 // shows everything from one run; output.s is the ASM lines, one per line
 function showResult(result, sourceLines) {
   showOutput(result.output);
-  showPhases(result.counts, result.errorPhases);
   showTokens(result.tokens, sourceLines);
   lastOutputS = result.asm.join("\n") + "\n";
   document.getElementById("outputSText").textContent = lastOutputS;

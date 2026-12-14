@@ -7,7 +7,7 @@
 
 /* defined in parser file */
 extern int line_no, seen_sugod, seen_tapos;
-extern int ide_mode, token_count;
+extern int ide_mode;
 void lex_error(const char *message);
 
 /* Bison reads one token ahead, so a new line is counted when the next token starts. */
@@ -42,7 +42,6 @@ static const char *token_name(int type) {
 static int token(int type) {
     const char *text = yytext;
     if (type == NEWLINE) text = "";
-    token_count++;
     if (ide_mode) printf("TOKEN\t%d\t%s\t%s\n", line_no, token_name(type), text);
     return type;
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- index.html - the Tagbis web page: a code editor, Run, the output, the phase strip and four tabs.
+<!-- index.html - the Tagbis web page: a code editor, Run, the output and four tabs.
      Phase: none; tagbis.js loads the C compiler (tagbis.wasm, phases 1 to 5) and main.js shows what C prints.
      CFG rules: none here; the cheat sheet at the bottom shows the language. -->
 <html lang="en">
@@ -32,14 +32,6 @@
 </header>
 
 <main class="wrap">
-  <ol class="phases">
-    <li id="phase1"><b>1 · Lexical</b><span class="count">–</span><small>tokens</small></li>
-    <li id="phase2"><b>2 · Syntax</b><span class="count">–</span><small>syntax trees</small></li>
-    <li id="phase3"><b>3 · Semantic</b><span class="count">–</span><small>statements checked</small></li>
-    <li id="phase4"><b>4 · Execution</b><span class="count">–</span><small>statements executed</small></li>
-    <li id="phase5"><b>5 · Code generation</b><span class="count">–</span><small>instructions</small></li>
-  </ol>
-
   <div class="panels">
     <section class="panel">
       <h2>Code · saved automatically</h2>

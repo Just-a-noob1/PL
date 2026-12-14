@@ -1,0 +1,13 @@
+sugod
+himo x = 1
+himo y = 2
+x = y 5
+ipakita x
+himo z = y + 1
+ipakita z
+himo w = 5 5
+ipakita w
+ipakita 7 7
+tapos
+ipakita 8
+ipakita 9

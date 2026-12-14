@@ -90,7 +90,7 @@ typedef struct {
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 168 "tagbis.y"
+#line 160 "tagbis.y"
  int num; char *str; char ch; Value val; 
 
 #line 97 "tagbis.tab.h"

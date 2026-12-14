@@ -23,14 +23,14 @@ and the MIPS64 code generator. The same C runs in two places: as `tagbis.exe` in
 |---|---|
 | `tagbis.l` | Phase 1, the lexer: Flex turns it into `lex.yy.c` |
 | `tagbis.y` | Phases 2 to 4, the grammar with the semantic checks and execution: Bison turns it into `tagbis.tab.c` and `tagbis.tab.h` |
-| `main.c` | runs a whole program: `main` for `tagbis.exe` (a file or the keyboard), `tagbis_run` for the web page; prints the VAR, ASM and COUNT lines at the end |
+| `main.c` | runs a whole program: `main` for `tagbis.exe` (a file or the keyboard), `tagbis_run` for the web page; prints the VAR and ASM lines at the end |
 | `codegen.c`, `codegen.h` | Phase 5: MIPS64 instructions, their bits and hex codes, and `output.s` |
 | `build.bat` | builds `tagbis.exe` and runs `input.tbs` |
 | `build_wasm.js` | builds `playground\tagbis.js` and `playground\tagbis.wasm` with Emscripten |
 | `server.js` | serves the `playground` folder at http://localhost:3000 |
 | `input.tbs`, `errors.tbs` | sample programs: a correct one and one full of errors |
 | `playground\index.html`, `styles.css`, `main.js` | the web page: sends the program to C and shows what C prints |
-| `playground\tests\` | `run-tests.js`, `encoding-test.c`, `limits.tbs` and the expected outputs in `expected\` |
+| `playground\tests\` | `run-tests.js`, `encoding-test.c`, `limits.tbs`, `syntax.tbs` and the expected outputs in `expected\` |
 | `DEFENSE_NOTES.md` | short answers to likely defense questions |
 
 ## The built files are included
@@ -86,11 +86,11 @@ Double-click `build.bat`: it rebuilds `tagbis.exe` and runs `input.tbs`. Then ty
 
 ## Tests
 
-`node playground\tests\run-tests.js` runs 27 checks (it needs Node.js and gcc):
+`node playground\tests\run-tests.js` runs 30 checks (it needs Node.js and gcc):
 
-- `tagbis.exe` on `input.tbs`, `errors.tbs` and `limits.tbs` (with the file name, and through the PowerShell pipe) gives the files in `playground\tests\expected\`;
+- `tagbis.exe` on `input.tbs`, `errors.tbs`, `limits.tbs` and `syntax.tbs` (with the file name, and through the PowerShell pipe) gives the files in `playground\tests\expected\`;
 - `tagbis.exe -ide` gives the expected `output.s` and registers (also for a program that goes past R31), the right hex code for all seven instructions, and the right little-endian bytes;
-- `tagbis.wasm` prints exactly the same lines as `tagbis.exe -ide` for the three test programs;
+- `tagbis.wasm` prints exactly the same lines as `tagbis.exe -ide` for the four test programs;
 - `encoding-test.c`, compiled with gcc, gives the right bits and hex for `DSUBU R3, R1, R2`, `DMUL R6, R5, R3` and `DDIV R8, R7, R2`.
 
 ## Phases and files (all in C)
@@ -111,9 +111,8 @@ with TAB between the fields. `tagbis.exe -ide input.tbs` prints the same lines i
 | Line | Meaning | Shown in |
 |---|---|---|
 | `OUT text` | a printed line | Output |
-| `ERROR line phase message` | an error | Output (red) and the phase strip (red box) |
+| `ERROR line phase message` | an error | Output (red), without the phase |
 | `TOKEN line type text` | one token | Tokens tab |
-| `COUNT tokens lines checked executed instructions` | the five phase numbers | phase strip |
 | `INS line hex type bits text` | one instruction | Binary / Hex tab |
 | `VAR name type value address bytes register` | one variable | Memory tab |
 | `ASM text` | one line of `output.s` | output.s tab and Download output.s |
@@ -164,6 +163,7 @@ Older MIPS64 code uses DMULT/DDIV followed by MFLO instead, and a simulator that
 - **Numbers written in the code are 0 to 32767**, because DADDIU holds a 16-bit number. For a bigger one, calculate it: `1000 * 70`.
 - **Results are 32-bit signed integers**, from -2147483648 to 2147483647. A written number or a result outside its range gives `Number too big`.
 - **One error per line**, written as `LINE n: Sayop (message)`. The rest of that line is skipped; the other lines still run.
+- **A line with a syntax error changes nothing**: `himo x = 5 5` does not create `x`, and `ipakita 5 5` prints nothing. The exception is a mistake right after a character or a text: `c = 'B' 5` still changes `c`, and `ipakita "hoy" 5` still prints `hoy`.
 - **At most 256 variables.** A variable keeps its type (number or character) forever.
 - **About 10,000 lines per program.** Bison's parser stack holds 10,000 entries, and the rule `<body> -> <line> <body>` keeps one entry for every line on it until `tapos`; a longer program stops with `Mali ang syntax` near line 10,000.
 - **Not in the language:** decimals, unary minus (write `0 - 5`), strings in variables, `if`, loops and comments.

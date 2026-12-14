@@ -20,8 +20,6 @@ int line_no = 1;
 int error_line = 0;               
 int seen_sugod = 0, seen_tapos = 0;   
 int ide_mode = 0;                
-int token_count = 0, lines_parsed = 0, lines_checked = 0, lines_executed = 0;   
-static const char *error_phase = "";   
 
 #define MAX_VARS 256              
 char *var_name[MAX_VARS];
@@ -35,7 +33,6 @@ static void report(const char *phase, const char *message) {
     if (ide_mode) printf("ERROR\t%d\t%s\t%s\n", line_no, phase, message);
     else          printf("LINE %d: Sayop (%s)\n", line_no, message);
     error_line = line_no;
-    error_phase = phase;
 }
 
 /* a semantic error with a variable's name in it: the %s in format becomes the name */
@@ -67,15 +64,8 @@ static void show(Value v) {
     print_output(text);
 }
 
-/* the end of a statement line: count it, then give its code to codegen.c */
+/* the end of a statement line: give its code to codegen.c */
 static void finish_line(void) {
-    lines_parsed++;
-    if (error_line != line_no) {                          
-        lines_checked++;
-        lines_executed++;
-    } else if (strcmp(error_phase, "execution") == 0) {   
-        lines_checked++;
-    }
     gen_end_line(line_no, error_line == line_no);
 }
 
@@ -164,6 +154,8 @@ static void assign(char *name, Value v) {
 }
 }
 
+%define lr.default-reduction consistent   /* read the next token before running a rule, so a line with a syntax error changes nothing */
+
 /* what each token or rule carries */
 %union { int num; char *str; char ch; Value val; }
 
@@ -182,6 +174,7 @@ program : SUGOD NEWLINE body TAPOS end_lines ;
 /* <end_lines> -> <newline> <end_lines> | empty   (blank lines allowed after tapos) */
 end_lines : NEWLINE end_lines
           | /* empty */
+          | error { YYABORT; }   /* code after tapos: stop, so none of it runs */
           ;
 
 /* <body> -> <line> <body> | empty */
