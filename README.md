@@ -86,12 +86,12 @@ Double-click `build.bat`: it rebuilds `tagbis.exe` and runs `input.tbs`. Then ty
 
 ## Tests
 
-`node playground\tests\run-tests.js` runs 26 checks (it needs Node.js and gcc):
+`node playground\tests\run-tests.js` runs 27 checks (it needs Node.js and gcc):
 
 - `tagbis.exe` on `input.tbs`, `errors.tbs` and `limits.tbs` (with the file name, and through the PowerShell pipe) gives the files in `playground\tests\expected\`;
-- `tagbis.exe -ide` gives the expected `output.s`, the right hex code for all ten instructions, and the right little-endian bytes;
+- `tagbis.exe -ide` gives the expected `output.s` and registers (also for a program that goes past R31), the right hex code for all seven instructions, and the right little-endian bytes;
 - `tagbis.wasm` prints exactly the same lines as `tagbis.exe -ide` for the three test programs;
-- `encoding-test.c`, compiled with gcc, gives the right bits and hex for `dsubu r3, r1, r2`, `dmul r6, r5, r3` and `ddiv r8, r7, r2`.
+- `encoding-test.c`, compiled with gcc, gives the right bits and hex for `DSUBU R3, R1, R2`, `DMUL R6, R5, R3` and `DDIV R8, R7, R2`.
 
 ## Phases and files (all in C)
 
@@ -101,7 +101,7 @@ Double-click `build.bat`: it rebuilds `tagbis.exe` and runs `input.tbs`. Then ty
 | 2. Syntax analysis | `tagbis.y` | the grammar rules, each with its CFG production in a comment above it; `yyerror` |
 | 3. Semantic analysis | `tagbis.y` | `lookup`, `declare`, `assign`, and the character check in `arith` |
 | 4. Execution | `tagbis.y` | `arith` (division by zero, `Number too big`) and `show` |
-| 5. Code generation | `codegen.c` | `gen_load_number`, `gen_load_variable`, `gen_arith`, `gen_store`, called from the grammar actions |
+| 5. Code generation | `codegen.c` | `gen_load_number`, `gen_load_variable`, `gen_arith`, `gen_store`, `gen_load_text`, called from the grammar actions |
 
 `main.c` belongs to no phase: it reads the program, calls `yyparse` (which runs all five phases), and prints the end lines.
 
@@ -115,22 +115,58 @@ with TAB between the fields. `tagbis.exe -ide input.tbs` prints the same lines i
 | `TOKEN line type text` | one token | Tokens tab |
 | `COUNT tokens lines checked executed instructions` | the five phase numbers | phase strip |
 | `INS line hex type bits text` | one instruction | Binary / Hex tab |
-| `VAR name type value address bytes` | one variable | Memory tab |
+| `VAR name type value address bytes register` | one variable | Memory tab |
 | `ASM text` | one line of `output.s` | output.s tab and Download output.s |
 
 ## MIPS64 Release 6
 
-`output.s` is MIPS64 code for EduMIPS64. Each `himo` and `=` line is calculated in registers r1 to r25 with
-DADDIU, LUI + ORI, LD, DADDU, DSUBU, DMUL and DDIV, and stored with SD; `syscall 0` ends the program.
+`output.s` is MIPS64 code for EduMIPS64, in the simple style of the class sample. For `himo x = 10`, `ipakita x`
+and `ipakita "Kumusta ka?"` it is:
+
+```
+.data
+        x: .word64 0
+        str_1: .asciiz "Kumusta ka?"
+
+.code
+        DADDIU R1, R0, #10
+        SD R1, x(R0)
+        LD R1, x(R0)
+        LD R2, str_1(R0)
+```
+
+There are seven instructions. Each line is calculated in registers with DADDIU, DADDU, DSUBU, DMUL and DDIV;
+`himo` and `=` then store the result with SD, and `ipakita` loads from memory with LD.
+
+- **Registers**: every new value (a number, a character, an answer or a text) gets its own register, from R1 to R31, and a
+  register is never freed or reused. A variable's register holds its latest value, so `a + b` uses the registers of `a`
+  and `b` directly, with no LD. `himo y = x` makes `y` use the register of `x`.
+- **The Memory tab** shows each variable's register. It changes when the variable gets a new value: `x = x - 4` puts `x` in
+  a new register.
+- **Printing** works as in the class sample: `ipakita x` loads `x` from memory into its own register with LD, and a text is
+  loaded into a new register, which holds its first 8 bytes. A number, a character or a calculation needs no LD: its own
+  code already puts the value in a new register. The Registers window of EduMIPS64 shows the value.
+- **Texts** are in `.data` as `str_1`, `str_2`, ... with `.asciiz`. EduMIPS64 changes or rejects some texts (an empty one,
+  or one with `;`, `%`, `\`, a tab, two spaces in a row, or a space next to a comma), so those are stored as `.word64`
+  numbers with the same bytes: 8 letters per number, the first letter in the lowest byte.
+- **Addresses**: variables and texts are in memory in the order they first appear. A variable takes 8 bytes;
+  a text takes whole 8-byte cells, including its ending zero.
+- **Numbers** are loaded with DADDIU, which holds a 16-bit signed number, so a number written in a program is at most 32767.
+  Results can be bigger, because DADDU, DSUBU, DMUL and DDIV work in 64-bit registers.
+- **The end**: there is no ending instruction. EduMIPS64 adds its own when it loads the file, and shows a warning about it.
+
 DMUL and DDIV are the **Release 6** forms: the answer goes straight into the destination register, as with DADDU.
 There is no HI/LO register and no MFLO. Their shamt field is `00010` (DMUL funct `011100`, DDIV funct `011110`).
-Older MIPS64 code uses DMULT/DDIV followed by MFLO instead, and a simulator that only knows those older forms rejects `dmul` and `ddiv`.
+Older MIPS64 code uses DMULT/DDIV followed by MFLO instead, and a simulator that only knows those older forms rejects `DMUL` and `DDIV`.
 
 ## Language limits
 
-- **Numbers are 32-bit signed integers**, from -2147483648 to 2147483647. A bigger number in the code, or a calculation whose result is outside this range, gives `Number too big`.
+- **Numbers written in the code are 0 to 32767**, because DADDIU holds a 16-bit number. For a bigger one, calculate it: `1000 * 70`.
+- **Results are 32-bit signed integers**, from -2147483648 to 2147483647. A written number or a result outside its range gives `Number too big`.
 - **One error per line**, written as `LINE n: Sayop (message)`. The rest of that line is skipped; the other lines still run.
 - **At most 256 variables.** A variable keeps its type (number or character) forever.
 - **About 10,000 lines per program.** Bison's parser stack holds 10,000 entries, and the rule `<body> -> <line> <body>` keeps one entry for every line on it until `tapos`; a longer program stops with `Mali ang syntax` near line 10,000.
 - **Not in the language:** decimals, unary minus (write `0 - 5`), strings in variables, `if`, loops and comments.
-- **output.s translates only `himo` and `=`.** Printing (`ipakita`, or a line with only an expression) is not translated to MIPS64; it appears as a comment. A line that would need more than 25 registers is not translated either.
+- **output.s does not print.** `ipakita`, or a line with only an expression, only loads the value into a register.
+- **About 31 values per program in output.s.** Every value keeps its own register, and there are only R1 to R31 (R0 is always 0). After that, a line that needs a new register is not translated; a comment in `output.s` says so, and the Memory tab shows `-` as the register of a variable set on that line. The program itself still runs and prints everything.
+- **A variable with "halt" in its name** (`halt`, `asphalt`, `HALT`) makes EduMIPS64 run forever: it treats any code line containing HALT as the program's end, so it does not add its own ending.

@@ -10,51 +10,30 @@ extern int line_no, ide_mode, token_count;
 extern int lines_parsed, lines_checked, lines_executed;  
 extern char *var_name[];                                 
 extern Value var_value[];
+extern int var_address[];
 extern int var_count;
-
-char **source_lines;
-
-/* keep a copy of the program cut into lines  */
-static void keep_source_lines(const char *source) {
-
-    char *copy = strdup(source);
-    int count = 1;
-
-    for (int i = 0; copy[i] != '\0'; i++)
-        if (copy[i] == '\n') count++;
-    source_lines = malloc(count * sizeof(char *));
-    source_lines[0] = copy;
-    count = 1;
-
-    for (int i = 0; copy[i] != '\0'; i++) {
-        if (copy[i] == '\n') {
-            copy[i] = '\0';
-            source_lines[count] = copy + i + 1;
-            count++;
-        }
-    }
-}
 
 /* prints the final IDE output */
 static void print_ide_end(void) {
 
-    char bytes[25];
+    char bytes[25], reg[20];
 
     for (int i = 0; i < var_count; i++) {
         const char *type = "number";
         if (var_value[i].is_char) type = "character";
         little_endian_bytes(var_value[i].n, bytes);
-        printf("VAR\t%s\t%s\t%d\t%d\t%s\n", var_name[i], type, var_value[i].n, i * 8, bytes);
+        sprintf(reg, "R%d", var_value[i].reg);   /* the register with the variable's latest value */
+        if (var_value[i].reg > MAX_REGISTER) strcpy(reg, "-");   /* above R31: its line was not translated */
+        printf("VAR\t%s\t%s\t%d\t%d\t%s\t%s\n", var_name[i], type, var_value[i].n, var_address[i], bytes, reg);
     }
 
-    gen_print_output_s(var_name, var_count);
+    gen_print_output_s();
     printf("COUNT\t%d\t%d\t%d\t%d\t%d\n",
            token_count, lines_parsed, lines_checked, lines_executed, instruction_count);
 }
 
 static void run_program(const char *source) {
 
-    keep_source_lines(source);
     yy_scan_string(source);   
     yyparse();
     gen_end_program(line_no);

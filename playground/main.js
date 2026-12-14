@@ -1,5 +1,9 @@
+// the blank program: the Blangko example, what Clear puts in the editor, and the start when there is no saved code
+const EMPTY_PROGRAM = "sugod\n\ntapos\n";
+
 // the example programs in the Examples menu; each name matches an <option value="..."> in index.html
 const EXAMPLES = new Map([
+  ["blank", EMPTY_PROGRAM],
   ["sample", `sugod
 himo x = 10
 himo y = (x + 5) * 2
@@ -52,7 +56,6 @@ himo = 5
 tapos
 `]
 ]);
-const EMPTY_PROGRAM = "sugod\n\ntapos\n";   // what Clear puts in the editor
 const STORAGE_KEY = "tagbis.code";
 const SERVER_MESSAGE = "Start the server: node server.js, then open http://localhost:3000";
 
@@ -79,9 +82,10 @@ function parseInstruction(fields) {
   return { hex: fields[2], type: fields[3], bits: fields[4].split(" "), text: textFrom(fields, 5) };
 }
 
-// one VAR line: a variable's name, its type, its value, its address and its 8 bytes
+// one VAR line: a variable's name, its type, its value, its address, its 8 bytes and its register
 function parseVariable(fields) {
-  return { name: fields[1], type: fields[2], value: Number(fields[3]), address: fields[4], bytes: fields[5] };
+  return { name: fields[1], type: fields[2], value: Number(fields[3]), address: fields[4], bytes: fields[5],
+    register: fields[6] };   // like R5, or - when its line was not translated
 }
 
 // sorts the lines C printed by their first field (OUT, ERROR, TOKEN, COUNT, INS, VAR, ASM)
@@ -181,16 +185,16 @@ function showBinary(instructions) {
   showTable("binaryTab", ["Instruction", "Type", "Binary (32 bits)", "Hex"], rows);
 }
 
-// the Memory tab: every variable with its value, its address and its 8 bytes in memory
+// the Memory tab: every variable with its value, its register, its address and its 8 bytes in memory
 function showMemory(variables) {
   const rows = [];
   for (const variable of variables) {
     let value = variable.value;
     if (variable.type === "character") value = "'" + String.fromCharCode(value) + "' (code " + value + ")";
     const name = escapeHtml(variable.name);
-    rows.push([name, variable.type, escapeHtml(value), variable.address, codeTag(variable.bytes)]);
+    rows.push([name, variable.type, escapeHtml(value), variable.register, variable.address, codeTag(variable.bytes)]);
   }
-  showTable("memoryTab", ["Name", "Type", "Value", "Address", "Bytes in memory (little-endian)"], rows);
+  showTable("memoryTab", ["Name", "Type", "Value", "Register", "Address", "Bytes in memory (little-endian)"], rows);
 }
 
 // shows everything from one run; output.s is the ASM lines, one per line
@@ -237,21 +241,21 @@ function codeChanged() {
   }
 }
 
-// the saved code, or the sample program the first time
+// the saved code, or the blank program when there is none
 function loadCode() {
   let saved = null;
   try {
     saved = localStorage.getItem(STORAGE_KEY);
   } catch (error) {
-    // this browser does not allow reading saved code: use the sample program
+    // this browser does not allow reading saved code: use the blank program
   }
-  if (saved === null || saved.trim() === "") return EXAMPLES.get("sample");
+  if (saved === null || saved.trim() === "") return EMPTY_PROGRAM;
   return saved;
 }
 
 // puts a program in the editor and runs it; asks first if that would replace the user's own code
 function replaceCode(program) {
-  const ownCode = codeBox.value !== EMPTY_PROGRAM && !Array.from(EXAMPLES.values()).includes(codeBox.value);
+  const ownCode = !Array.from(EXAMPLES.values()).includes(codeBox.value);
   if (ownCode && !confirm("Replace your code?")) return;
   codeBox.value = program;
   codeBox.scrollTop = 0;   // back to the top (the line numbers follow it)
@@ -295,7 +299,11 @@ for (const tab of document.querySelectorAll(".tab")) {
   tab.addEventListener("click", function () { selectTab(tab); });
 }
 
-// start with the saved code (or the sample program), already run
+// start with the saved code (or the blank program), already run
 codeBox.value = loadCode();
+if (codeBox.value === EMPTY_PROGRAM) {   // blank program: put the cursor on its empty line 2, ready to type
+  codeBox.focus();
+  codeBox.setSelectionRange(6, 6);       // position 6 is just after "sugod" and its Enter
+}
 showLineNumbers();
 run();

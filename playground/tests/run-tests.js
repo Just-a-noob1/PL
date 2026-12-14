@@ -19,23 +19,34 @@ const PROGRAMS = [
   [path.join(__dirname, "limits.tbs"), "limits.txt"]
 ];
 
-// the program whose output.s is in expected/output.s
-const OUTPUT_S_PROGRAM = "sugod\nhimo x = 10\nhimo y = (x + 5) * 2\ntapos\n";
+// the class sample program: its output.s is in expected/output.s, and REGISTERS is each variable's register
+const OUTPUT_S_PROGRAM = "sugod\nhimo a = 15\nhimo b = 3\nhimo c = 4\nhimo d = 2\nhimo sum = a + b\n" +
+  "himo product = sum * c\nhimo difference = product - d\nhimo quotient = difference / b\n" +
+  "himo result = quotient + a * d\nipakita result\nipakita \"bussin\"\ntapos\n";
+const REGISTERS = "a R1, b R2, c R3, d R4, sum R5, product R6, difference R7, quotient R8, result R10";
 
-// a program that uses all ten instructions, and the hex code each must get (worked out by hand from its bits)
-const ALL_INSTRUCTIONS = "sugod\nhimo x = 10\nhimo y = (x + 5) * 2\nhimo z = y / x - 70000\n" +
-  "himo c = 'A'\nhimo m = 0 - 1\ntapos\n";
+// a program that goes past R31: a, x and 29 numbers take R1 to R31, so lines 33 and 34 are not translated;
+// line 35 needs no new register, so it still is
+const LIMIT_PROGRAM = "sugod\nhimo a = 1\nhimo x = 1\n" + "ipakita 7\n".repeat(29) +
+  "x = 2\nhimo y = x\nipakita a\ntapos\n";
+const LIMIT_LAST_LINES = "        DADDIU R31, R0, #7\n" +
+  "        ; LINE 33 not translated: R1 to R31 are all used\n" +
+  "        ; LINE 34 not translated: R1 to R31 are all used\n" +
+  "        LD R1, a(R0)\n";
+const LIMIT_REGISTERS = "a R1, x -, y -";
+
+// a program that uses all seven instructions, and the hex code each must get (worked out by hand from its bits)
+const ALL_INSTRUCTIONS = "sugod\nhimo x = 10\nhimo y = (x + 5) * 2\nhimo z = y / x - 32767\n" +
+  "himo c = 'A'\nhimo m = 0 - 1\nipakita x\ntapos\n";
 const HEX_CODES = [
-  ["daddiu r1, r0, 10", "0x6401000A"],
-  ["sd r1, x(r0)", "0xFC010000"],
-  ["ld r1, x(r0)", "0xDC010000"],
-  ["daddu r1, r1, r2", "0x0022082D"],
-  ["dmul r1, r1, r2", "0x0022089C"],
-  ["ddiv r1, r1, r2", "0x0022089E"],
-  ["lui r2, 1", "0x3C020001"],          // 70000 = 1 * 65536 + 4464
-  ["ori r2, r2, 4464", "0x34421170"],
-  ["dsubu r1, r1, r2", "0x0022082F"],
-  ["syscall 0", "0x0000000C"]
+  ["DADDIU R1, R0, #10", "0x6401000A"],
+  ["SD R1, x(R0)", "0xFC010000"],
+  ["LD R1, x(R0)", "0xDC010000"],
+  ["DADDU R3, R1, R2", "0x0022182D"],
+  ["DMUL R5, R3, R4", "0x0064289C"],
+  ["DDIV R6, R5, R1", "0x00A1309E"],
+  ["DADDIU R7, R0, #32767", "0x64077FFF"],   // the biggest number that can be written in a program
+  ["DSUBU R8, R6, R7", "0x00C7402F"]
 ];
 
 // the 8 bytes in memory of three variables of ALL_INSTRUCTIONS, least significant byte first
@@ -47,9 +58,9 @@ const MEMORY_BYTES = [
 
 // the INS lines encoding-test.c must print: line, hex, type, bit fields, text (worked out by hand)
 const ENCODINGS = [
-  "INS\t1\t0x0022182F\tR\t000000 00001 00010 00011 00000 101111\tdsubu r3, r1, r2",
-  "INS\t1\t0x00A3309C\tR\t000000 00101 00011 00110 00010 011100\tdmul r6, r5, r3",
-  "INS\t1\t0x00E2409E\tR\t000000 00111 00010 01000 00010 011110\tddiv r8, r7, r2"
+  "INS\t1\t0x0022182F\tR\t000000 00001 00010 00011 00000 101111\tDSUBU R3, R1, R2",
+  "INS\t1\t0x00A3309C\tR\t000000 00101 00011 00110 00010 011100\tDMUL R6, R5, R3",
+  "INS\t1\t0x00E2409E\tR\t000000 00111 00010 01000 00010 011110\tDDIV R8, R7, R2"
 ];
 
 // prints PASS or FAIL for one check, and both texts when they differ
@@ -88,6 +99,18 @@ function ideFields(source, kind) {
   return found;
 }
 
+// the output.s of a program, from the ASM lines
+function outputSOf(source) {
+  let outputS = "";
+  for (const fields of ideFields(source, "ASM")) outputS += fields.join("\t") + "\n";
+  return outputS;
+}
+
+// each variable and its register, like "a R1, b R2" (VAR fields: name, type, value, address, bytes, register)
+function registersOf(source) {
+  return ideFields(source, "VAR").map(function (fields) { return fields[0] + " " + fields[5]; }).join(", ");
+}
+
 // tagbis.exe in the terminal: with the file name (the demo command), and reading stdin as PowerShell's pipe sends it
 function testTerminal() {
   for (const [programFile, expectedFile] of PROGRAMS) {
@@ -99,17 +122,19 @@ function testTerminal() {
   }
 }
 
-// tagbis.exe -ide: output.s, the hex code of every kind of instruction, and the little-endian bytes in memory
+// tagbis.exe -ide: output.s, the registers, the R31 limit, the hex code of every kind of instruction, and the
+// little-endian bytes in memory
 function testIdeMode() {
-  let outputS = "";
-  for (const fields of ideFields(OUTPUT_S_PROGRAM, "ASM")) outputS += fields.join("\t") + "\n";
-  check("-ide output.s", outputS, readText(path.join(__dirname, "expected", "output.s")));
+  check("-ide output.s", outputSOf(OUTPUT_S_PROGRAM), readText(path.join(__dirname, "expected", "output.s")));
+  check("-ide registers", registersOf(OUTPUT_S_PROGRAM), REGISTERS);
+  check("-ide past R31: output.s", outputSOf(LIMIT_PROGRAM).slice(-LIMIT_LAST_LINES.length), LIMIT_LAST_LINES);
+  check("-ide past R31: registers", registersOf(LIMIT_PROGRAM), LIMIT_REGISTERS);
   const hexOf = new Map();   // instruction text -> hex code (INS fields: line, hex, type, bits, text)
   for (const fields of ideFields(ALL_INSTRUCTIONS, "INS")) {
     if (!hexOf.has(fields[4])) hexOf.set(fields[4], fields[1]);
   }
   for (const [text, hex] of HEX_CODES) check("-ide hex  " + text + " = " + hex, hexOf.get(text), hex);
-  const bytesOf = new Map();   // variable name -> its 8 bytes (VAR fields: name, type, value, address, bytes)
+  const bytesOf = new Map();   // variable name -> its 8 bytes (VAR fields: name, type, value, address, bytes, register)
   for (const fields of ideFields(ALL_INSTRUCTIONS, "VAR")) bytesOf.set(fields[0], fields[4]);
   for (const [name, bytes] of MEMORY_BYTES) check("-ide bytes  " + name + " = " + bytes, bytesOf.get(name), bytes);
 }

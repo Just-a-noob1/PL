@@ -45,13 +45,13 @@
 extern int yydebug;
 #endif
 /* "%code requires" blocks.  */
-#line 5 "tagbis.y"
+#line 1 "tagbis.y"
 
-/* a Tagbis value: a number or a character (in tagbis.tab.h, so main.c can use it too) */
 typedef struct {
-    int is_char;   /* 1 = character, 0 = number */
-    int n;         /* the number, or the character's code */
-    int reg;       /* the register that holds it in the MIPS64 code */
+    int is_char;   
+    int n;         
+    int reg;      
+    int var;       /* 0, or the variable's place in the table + 1 if the value is just a variable */
 } Value;
 
 #line 58 "tagbis.tab.h"

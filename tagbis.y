@@ -1,13 +1,9 @@
-/* tagbis.y - the Tagbis parser (Bison): one rule for each rule of the Tagbis CFG.
-   Phases 2, 3 and 4: syntax analysis, semantic checks and execution, done while parsing.
-   Each rule also calls codegen.c (phase 5) to make the MIPS64 code. */
-
 %code requires {
-/* a Tagbis value: a number or a character (in tagbis.tab.h, so main.c can use it too) */
 typedef struct {
-    int is_char;   /* 1 = character, 0 = number */
-    int n;         /* the number, or the character's code */
-    int reg;       /* the register that holds it in the MIPS64 code */
+    int is_char;   
+    int n;         
+    int reg;      
+    int var;       /* 0, or the variable's place in the table + 1 if the value is just a variable */
 } Value;
 }
 
@@ -19,7 +15,6 @@ typedef struct {
 
 int yylex(void);                  
 void yyerror(const char *msg);    
-extern char **source_lines;       
 
 int line_no = 1;                  
 int error_line = 0;               
@@ -31,6 +26,7 @@ static const char *error_phase = "";
 #define MAX_VARS 256              
 char *var_name[MAX_VARS];
 Value var_value[MAX_VARS];
+int var_address[MAX_VARS];        /* where each variable is in memory */
 int var_count = 0;
 
 /* prints an error as LINE n: Sayop (message), but only the first error of a line */
@@ -64,6 +60,8 @@ static void print_output(const char *text) {
 static void show(Value v) {
     char text[20];
     if (error_line == line_no) return;
+    if (v.var > 0)   /* just a variable: LD loads it into its own register */
+        gen_load_variable(v.reg, var_name[v.var - 1], var_address[v.var - 1]);
     if (v.is_char) sprintf(text, "%c", v.n);
     else           sprintf(text, "%d", v.n);
     print_output(text);
@@ -72,25 +70,25 @@ static void show(Value v) {
 /* the end of a statement line: count it, then give its code to codegen.c */
 static void finish_line(void) {
     lines_parsed++;
-    if (error_line != line_no) {                          /* no error: checked and executed */
+    if (error_line != line_no) {                          
         lines_checked++;
         lines_executed++;
-    } else if (strcmp(error_phase, "execution") == 0) {   /* an execution error: it was checked */
+    } else if (strcmp(error_phase, "execution") == 0) {   
         lines_checked++;
     }
-    gen_end_line(line_no, source_lines[line_no - 1], error_line == line_no);
+    gen_end_line(line_no, error_line == line_no);
 }
 
 /* a number value, loaded into a new register */
 static Value make_num(int n) {
-    Value v = { 0, n, gen_load_number(n) };
+    Value v = { 0, n, gen_load_number(n), 0 };
     return v;
 }
 
 /* a character value (its code, 0 to 255), loaded into a new register */
 static Value make_char(char c) {
     int code = (unsigned char)c;
-    Value v = { 1, code, gen_load_number(code) };
+    Value v = { 1, code, gen_load_number(code), 0 };
     return v;
 }
 
@@ -101,7 +99,7 @@ static int find_var(const char *name) {
     return -1;
 }
 
-/* a variable's value: it must be declared first; the code loads it from memory (LD) */
+/* a variable's value: it must be declared first; its register already holds the value, so no LD */
 static Value lookup(const char *name) {
     int i = find_var(name);
     if (i < 0) {
@@ -109,14 +107,15 @@ static Value lookup(const char *name) {
         return make_num(0);
     }
     Value v = var_value[i];
-    v.reg = gen_load_variable(name, i * 8);   /* variable i lives at address i * 8 */
+    v.var = i + 1;   /* show needs to know which variable this is */
     return v;
 }
 
 /* + - * / : no characters, no division by zero, and the answer must fit in 32 bits */
 static Value arith(Value a, char op, Value b) {
     long long x = a.n, y = b.n, result = 0;   /* 64 bits, so a too-big answer can still be checked */
-    gen_arith(op, a.reg, b.reg);
+    a.reg = gen_arith(op, a.reg, b.reg);   /* the answer's new register */
+    a.var = 0;                             /* the answer is not a variable */
     if (a.is_char || b.is_char)   report("semantic", "Cannot do arithmetic with a character");
     else if (op == '/' && y == 0) report("execution", "Division by zero");
     else if (op == '+') result = x + y;
@@ -127,7 +126,7 @@ static Value arith(Value a, char op, Value b) {
         report("execution", "Number too big");
         result = 0;
     }
-    a.is_char = 0;   /* the answer is a number, and it stays in a's register */
+    a.is_char = 0;   /* the answer is a number */
     a.n = result;
     return a;
 }
@@ -141,8 +140,9 @@ static void declare(char *name, Value v) {
         report("semantic", "Too many variables");
     } else {
         var_name[var_count] = name;
-        var_value[var_count] = v;
-        gen_store(v.reg, name, var_count * 8);
+        var_value[var_count] = v;   /* the value's register becomes the variable's register */
+        var_address[var_count] = gen_add_variable(name);   /* the next free address */
+        gen_store(v.reg, name, var_address[var_count]);
         var_count++;
     }
 }
@@ -158,8 +158,8 @@ static void assign(char *name, Value v) {
     } else if (!var_value[i].is_char && v.is_char) {
         report_name("%s holds a number, not a character", name);
     } else {
-        var_value[i] = v;
-        gen_store(v.reg, name, i * 8);
+        var_value[i] = v;   /* the variable moves to the new value's register */
+        gen_store(v.reg, name, var_address[i]);
     }
 }
 }
@@ -192,7 +192,7 @@ body : line body
 /* <line> -> <statement> <newline> | <newline> */
 line : statement NEWLINE   { finish_line(); }
      | NEWLINE
-     | error NEWLINE       { yyerrok; gen_end_line(line_no, "", 1); }   /* a bad line: skip it */
+     | error NEWLINE       { yyerrok; gen_end_line(line_no, 1); }   /* a bad line: skip it */
      ;
 
 /* <statement> -> <var_declaration> | <assignment> | <print_statement> | <expression> */
@@ -216,7 +216,7 @@ assignment : ID ASSIGN expression   { assign($1, $3); }
 print_statement : IPAKITA print_value ;
 
 /* <print_value> -> <string_literal> | <character_literal> | <expression> */
-print_value : STRING       { print_output($1); }   /* the lexer already removed the quotes */
+print_value : STRING       { print_output($1); gen_load_text($1); }   /* the lexer already removed the quotes */
             | CHAR_LIT     { show(make_char($1)); }
             | expression   { show($1); }
             ;

@@ -20,6 +20,7 @@
     </div>
     <select id="examples" aria-label="Examples">
       <option value="" selected disabled>Mga ehemplo · Examples</option>
+      <option value="blank">Blangko · Blank</option>   <!-- first choice: an empty program -->
       <option value="sample">Sample program</option>
       <option value="average">Average of grades</option>
       <option value="hello">Hello world</option>
@@ -54,19 +55,20 @@
   </div>
 
   <section class="panel">
+    <!-- Binary / Hex is first and open at the start: its tab is "active" and its panel is the only one not "hidden" -->
     <div class="tabs">
-      <button type="button" class="tab active" data-panel="tokensTab">Tokens</button>
+      <button type="button" class="tab active" data-panel="binaryTab">Binary / Hex</button>
+      <button type="button" class="tab" data-panel="tokensTab">Tokens</button>
       <button type="button" class="tab" data-panel="outputSTab">output.s</button>
-      <button type="button" class="tab" data-panel="binaryTab">Binary / Hex</button>
       <button type="button" class="tab" data-panel="memoryTab">Memory</button>
     </div>
-    <div id="tokensTab" class="tab-panel"></div>
+    <div id="binaryTab" class="tab-panel"></div>
+    <div id="tokensTab" class="tab-panel" hidden></div>
     <div id="outputSTab" class="tab-panel" hidden>
       <button id="downloadButton" type="button">Download output.s</button>
-      <span class="note">Open it in EduMIPS64 with File → Open. Printing is not translated.</span>
+      <span class="note">Open it in EduMIPS64 with File → Open. ipakita only loads its value into a register.</span>
       <pre id="outputSText"></pre>
     </div>
-    <div id="binaryTab" class="tab-panel" hidden></div>
     <div id="memoryTab" class="tab-panel" hidden></div>
   </section>
 
@@ -97,7 +99,8 @@ ipakita x * 2</pre>
       <h3>Arithmetic</h3>
 <pre>+  -  *  /  ( )
 7 / 2     → 3</pre>
-      <p>Whole numbers only (32-bit). <b>* /</b> before <b>+ -</b>. Division rounds toward zero.</p>
+      <p>Whole numbers only: write 0 to 32767; results can go up to 2,147,483,647.
+      <b>* /</b> before <b>+ -</b>. Division rounds toward zero.</p>
     </div>
   </div>
 </main>

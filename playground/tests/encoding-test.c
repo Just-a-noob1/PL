@@ -5,11 +5,11 @@
 
 int ide_mode = 1;   /* codegen.c prints an INS line (hex, type, bits, text) for each instruction only in IDE mode */
 
-/* the result register differs from the first source register here, which no Tagbis line makes */
+/* the result goes into a new register, as in every Tagbis calculation */
 int main(void) {
-    add_r_type(DSUBU, 3, 1, 2);   /* dsubu r3, r1, r2 */
-    add_r_type(DMUL, 6, 5, 3);    /* dmul r6, r5, r3  */
-    add_r_type(DDIV, 8, 7, 2);    /* ddiv r8, r7, r2  */
+    add_r_type(DSUBU, 3, 1, 2);   /* DSUBU R3, R1, R2 */
+    add_r_type(DMUL, 6, 5, 3);    /* DMUL R6, R5, R3  */
+    add_r_type(DDIV, 8, 7, 2);    /* DDIV R8, R7, R2  */
     keep_line_code(1);            /* prints the three INS lines */
     return 0;
 }

@@ -33,14 +33,31 @@ So there is only one compiler. Flex builds the lexer from `tagbis.l`, and Bison 
 So the terminal and the page cannot disagree. `node playground\tests\run-tests.js` checks that `tagbis.wasm` prints exactly the same lines as `tagbis.exe -ide`.
 
 ### 7. What does output.s do in EduMIPS64, and what does it not do?
-It reserves 8 bytes for each variable in `.data`. In `.code`, it calculates every `himo` and `=` line in registers (DADDIU, LUI + ORI, LD, DADDU, DSUBU, DMUL, DDIV) and stores the result in memory with SD. `syscall 0` ends the program.
-After it runs, the variables in memory should hold the same values as the **Memory** tab.
-It does **not** print: `ipakita` and lines with only an expression become comments. It does not check errors either: lines with errors get no code.
+`.data` has one `.word64` (8 bytes) for each variable, and the texts as `str_1`, `str_2`, ... In `.code`, every line is calculated in registers (DADDIU, DADDU, DSUBU, DMUL, DDIV), `himo` and `=` store the result in memory with SD, and `ipakita` loads from memory with LD: seven instructions in all.
+After it runs, the variables in memory, and their registers, should hold the same values as the **Memory** tab.
+Printing is translated like the class sample, by loading the value with LD: if `sum` is in R5, `ipakita sum` becomes `LD R5, sum(R0)`, its own register; `ipakita "Kumusta ka?"` becomes `LD R6, str_1(R0)`, a new register, which holds the text's first 8 bytes. A number, a character or a calculation is not in memory, so its own code is the print: `ipakita 'Z'` becomes `DADDIU R7, R0, #90`. So it does **not** print on a screen; the value is in a register, in the Registers window.
+There is no ending instruction. EduMIPS64 adds its own when it loads the file and shows a warning, the same as for the class sample.
+It does not check errors either: lines with errors get no code, and their texts are not in `.data`.
 
-### 8. Why 32-bit numbers?
-32 bits is the size of `int` in C: -2147483648 to 2147483647.
+### Extra: why are some texts `.word64` numbers and not `.asciiz`?
+EduMIPS64's `.asciiz` changes or rejects some texts: `;` starts a comment, `%` gives an error, `\` is an escape, a tab becomes a space, two spaces become one, a space next to a comma is deleted, and an empty text gets no memory.
+`needs_numbers` in `codegen.c` finds these texts, and `add_text` stores them as numbers with the same bytes: 8 letters per number, the first letter in the lowest byte (little-endian). `"Hello, world"` is `0x77202C6F6C6C6548, 0x646C726F`: read from the right, 48 is `H`, 65 is `e`, 6C is `l`.
+
+### Extra: how does each variable and text get its address?
+`next_address` in `codegen.c` is the next free address. A variable takes 8 bytes; a text takes `(length / 8 + 1) * 8` bytes: whole 8-byte cells with room for the ending zero. `tagbis.y` keeps each variable's address in `var_address`.
+A text gets its address at the end of its line (in `gen_end_line`), and only if the line has no error, so a line with an error uses no memory for its text.
+
+### Extra: which register does each value get?
+Every new value (a number, a character, an answer or a text) takes the next register, from R1 to R31, as in the class sample. `next_register` in `codegen.c` only goes up: a register is never freed or reused, so no value is overwritten by another one.
+A variable's register holds its latest value (`reg` in `var_value`), so `himo sum = a + b` is just `DADDU R5, R1, R2` and `SD R5, sum(R0)`: no LD, because `a` and `b` are already in R1 and R2. `himo y = x` makes `y` use the register of `x`.
+The **Memory** tab shows each variable's register. It changes when the variable gets a new value: `x = x - 4` puts `x` in a new register, and the old value stays in the old one.
+There are only 31 registers to give (R0 is always 0), so about 31 values per program. After that, a line that needs a new register is not translated: `output.s` has a comment, and the Memory tab shows `-` for a variable set on that line. The program still runs and prints everything, because C calculates the output itself.
+
+### 8. Why are written numbers at most 32767, when results can be bigger?
+A number written in the code is loaded with DADDIU, which has room for a 16-bit signed number, so the biggest one is 32767. The lexer checks this: `32768` gives `Number too big`.
+A result is calculated by DADDU, DSUBU, DMUL or DDIV in 64-bit registers, so it can be bigger: `32767 + 1` is 32768. For a bigger number, calculate it: `1000 * 70`.
+Results can go from -2147483648 to 2147483647, because 32 bits is the size of `int` in C.
 `arith` calculates in `long long` (64 bits) first and then checks the range, so an overflow gives `Number too big` instead of a wrong number.
-Because every number fits in 32 bits, LUI (top 16 bits) + ORI (bottom 16 bits) can always load it into a register in `output.s`.
 
 ### 9. What is little-endian, and where can I see it in my project?
 Little-endian means a number's least significant byte is stored first, at the lowest address.
@@ -49,8 +66,9 @@ The function `little_endian_bytes` in `codegen.c` makes this list, and C prints 
 
 ### 10. What is not supported, and why?
 Not in the language: `if`, loops, comments, unary minus (write `0 - 5`), decimals and string variables. They are not in my CFG; a small language keeps every phase short enough to explain.
-Limits: 32-bit numbers, at most 256 variables, one error per line, and about 10,000 lines per program (Bison's parser stack holds 10,000 entries, and `<body> -> <line> <body>` keeps one for every line until `tapos`).
-In `output.s`, printing is not translated (it would need EduMIPS64's system calls), and a line that needs more than 25 registers is not translated.
+Limits: numbers written in the code are 0 to 32767, results are 32-bit, at most 256 variables, one error per line, and about 10,000 lines per program (Bison's parser stack holds 10,000 entries, and `<body> -> <line> <body>` keeps one for every line until `tapos`).
+In `output.s`, `ipakita` only loads the value into a register (real printing would need EduMIPS64's system calls), and after about 31 values R1 to R31 are all used, so a line that needs a new register is not translated; a comment says so.
+A variable with "halt" in its name (`halt`, `asphalt`, `HALT`) makes EduMIPS64 run forever: it treats any code line containing HALT as the program's end, so it does not add its own ending.
 
 ### 11. What is WebAssembly?
 WebAssembly (wasm) is a compact binary code that every modern browser can run, like machine code for a small virtual processor.
@@ -81,14 +99,14 @@ All five phases are in C, and the page runs that same C:
 | 2. Syntax | `tagbis.y` | the grammar rules; `yyerror` |
 | 3. Semantic | `tagbis.y` | `lookup`, `declare`, `assign`, the character check in `arith` |
 | 4. Execution | `tagbis.y` | `arith`, `show` |
-| 5. Code generation | `codegen.c` | `gen_load_number`, `gen_load_variable`, `gen_arith`, `gen_store` |
+| 5. Code generation | `codegen.c` | `gen_load_number`, `gen_load_variable`, `gen_arith`, `gen_store`, `gen_load_text` |
 
 `main.c` has no phase: it reads the program, calls `yyparse` (which runs all five phases), and prints the end lines.
 `main.js` has no phase either: it only shows the lines C prints.
 
 ### 16. Why MIPS64 Release 6 (DMUL and DDIV)?
-In older MIPS64, `dmult r1, r2` puts the product in two special registers, HI and LO, and `mflo r1` copies it back: two instructions for one `*`.
-Release 6 removed HI and LO. `dmul r1, r1, r2` and `ddiv r1, r1, r2` put the answer straight into r1, exactly like `daddu r1, r1, r2`. So `+`, `-`, `*` and `/` each make one instruction in the same pattern: `a = a op b`.
+In older MIPS64, `DMULT R1, R2` puts the product in two special registers, HI and LO, and `MFLO R1` copies it back: two instructions for one `*`.
+Release 6 removed HI and LO. `DMUL R3, R1, R2` and `DDIV R3, R1, R2` put the answer straight into R3, exactly like `DADDU R3, R1, R2`. So `+`, `-`, `*` and `/` each make one instruction in the same pattern: `answer = a op b`, with the answer in a new register.
 Both are R-type (opcode `000000`). Their funct is `011100` (DMUL) and `011110` (DDIV), and their shamt is `00010`, which picks the low 64 bits of the product (DMUL) or the quotient (DDIV). With shamt `00011` the same funct would give the high part (DMUH) or the remainder (DMOD).
 
 ### Extra: why does `ipakita 5 5` print 5 before the error?

@@ -1,6 +1,4 @@
-/* tagbis.l - turns characters into tokens for the parser (and lists each token for the web page).
-   Phase 1: lexical analysis
-   CFG rules: <newline>, keywords, <integer>, <identifier>, <string_literal>, <character_literal>, operators */
+
 %{
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,9 +6,9 @@
 #include "tagbis.tab.h"
 
 /* defined in parser file */
-extern int line_no, seen_sugod, seen_tapos;   
-extern int ide_mode, token_count;             
-void lex_error(const char *message);          
+extern int line_no, seen_sugod, seen_tapos;
+extern int ide_mode, token_count;
+void lex_error(const char *message);
 
 /* Bison reads one token ahead, so a new line is counted when the next token starts. */
 static int pending_nl = 0;
@@ -37,14 +35,13 @@ static const char *token_name(int type) {
     case CHAR_LIT: return "CHAR_LIT";
     case BAD:      return "BAD";
     }
-    return "?";   
+    return "?";
 }
 
-/* every token passes through here on its way to the parser: it is counted, and in IDE mode
-   printed as TOKEN, line, type, text. If the parser stops early, the rest is never read or listed. */
+
 static int token(int type) {
     const char *text = yytext;
-    if (type == NEWLINE) text = "";   /* the text of a NEWLINE is the line break itself */
+    if (type == NEWLINE) text = "";
     token_count++;
     if (ide_mode) printf("TOKEN\t%d\t%s\t%s\n", line_no, token_name(type), text);
     return type;
@@ -64,7 +61,8 @@ static int token(int type) {
 "ipakita"               { return token(IPAKITA); }
 
 [0-9]+\.[0-9]+          { lex_error("Decimals not allowed"); return token(BAD); }
-[0-9]+                  { if (yyleng > 10 || atoll(yytext) > 2147483647) { lex_error("Number too big"); return token(BAD); }
+[0-9]+                  { /* at most 32767, so DADDIU can load it; strtol stops at its own limit if the number is very long */
+                          if (strtol(yytext, NULL, 10) > 32767) { lex_error("Number too big"); return token(BAD); }
                           yylval.num = atoi(yytext); return token(NUM); }
 [a-zA-Z][a-zA-Z0-9]*    { yylval.str = strdup(yytext); return token(ID); }
 
