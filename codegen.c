@@ -126,7 +126,7 @@ static void add_i_type(int op, int rs, int rt, int immediate, const char *label)
     if(op == LD || op == SD)
         sprintf(text, "%s R%d, %s(R0)", TABLE[op][0], rt, label);
     else
-        sprintf(text, "%s R%d, R%d, #%d", TABLE[op][0], rt, rs, immediate);   /* 0 is the name, 1 is the opcode */
+        sprintf(text, "%s R%d, R%d, #%d", TABLE[op][2], rt, rs, immediate);
 
     char rs_bits[6], rt_bits[6], immediate_bits[17], fields[40];
 
