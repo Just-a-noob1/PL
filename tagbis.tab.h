@@ -51,7 +51,7 @@ typedef struct {
     int is_char;   
     int n;         
     int reg;      
-    int var;       /* 0, or the variable's place in the table + 1 if the value is just a variable */
+    int var;       /* the variable's place in the table + 1, or 0 if it is not a variable */
 } Value;
 
 #line 58 "tagbis.tab.h"

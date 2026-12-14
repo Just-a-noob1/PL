@@ -12,7 +12,7 @@ extern Value var_value[];
 extern int var_address[];
 extern int var_count;
 
-/* prints the final IDE output */
+/* prints the variables, then output.s (only for the IDE) */
 static void print_ide_end(void) {
 
     char bytes[25], reg[20];
@@ -21,8 +21,8 @@ static void print_ide_end(void) {
         const char *type = "number";
         if (var_value[i].is_char) type = "character";
         little_endian_bytes(var_value[i].n, bytes);
-        sprintf(reg, "R%d", var_value[i].reg);   /* the register with the variable's latest value */
-        if (var_value[i].reg > MAX_REGISTER) strcpy(reg, "-");   /* above R31: its line was not translated */
+        sprintf(reg, "R%d", var_value[i].reg);   /* the register where the variable is now */
+        if (var_value[i].reg > MAX_REGISTER) strcpy(reg, "-");   /* there is no R32, so show - */
         printf("VAR\t%s\t%s\t%d\t%d\t%s\t%s\n", var_name[i], type, var_value[i].n, var_address[i], bytes, reg);
     }
 
@@ -39,7 +39,7 @@ static void run_program(const char *source) {
         print_ide_end();
 }
 
-/* the web page calls this through WebAssembly: runs a program and prints tagged lines */
+/* the web page calls this to run a program */
 void tagbis_run(const char *source) {
 
     ide_mode = 1;
@@ -71,7 +71,6 @@ static char *read_program(const char *file_name) {
     return text;
 }
 
-/* main */
 int main(int argc, char *argv[]) {
 
     const char *file_name = NULL;

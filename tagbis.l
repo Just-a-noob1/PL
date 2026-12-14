@@ -5,16 +5,16 @@
 #include <string.h>
 #include "tagbis.tab.h"
 
-/* defined in parser file */
+/* these are in tagbis.y */
 extern int line_no, seen_sugod, seen_tapos;
 extern int ide_mode;
 void lex_error(const char *message);
 
-/* Bison reads one token ahead, so a new line is counted when the next token starts. */
+/* Bison reads one token ahead, so we only count a new line when the next token starts */
 static int pending_nl = 0;
 #define YY_USER_ACTION if (pending_nl) { line_no++; pending_nl = 0; }
 
-/* the name of a token type, for the TOKEN lines: one case for each %token in tagbis.y */
+/* gets the name of a token, for the TOKEN lines */
 static const char *token_name(int type) {
     switch (type) {
     case SUGOD:    return "SUGOD";
@@ -60,7 +60,7 @@ static int token(int type) {
 "ipakita"               { return token(IPAKITA); }
 
 [0-9]+\.[0-9]+          { lex_error("Decimals not allowed"); return token(BAD); }
-[0-9]+                  { /* at most 32767, so DADDIU can load it; strtol stops at its own limit if the number is very long */
+[0-9]+                  { /* DADDIU can only load up to 32767; strtol is safe even if the number is very long */
                           if (strtol(yytext, NULL, 10) > 32767) { lex_error("Number too big"); return token(BAD); }
                           yylval.num = atoi(yytext); return token(NUM); }
 [a-zA-Z][a-zA-Z0-9]*    { yylval.str = strdup(yytext); return token(ID); }

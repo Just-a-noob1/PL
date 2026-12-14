@@ -1,4 +1,4 @@
-#define MAX_REGISTER 31   /* MIPS64 has R0 to R31, and R0 is always 0 */
+#define MAX_REGISTER 31   /* R0 is always 0, so we use R1 to R31 */
 
 int gen_load_number(int n);                               
 int gen_add_variable(const char *name);                   

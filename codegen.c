@@ -5,7 +5,7 @@
 
 extern int ide_mode;
 
-/* instruction table: the seven instructions */
+/* the 7 instructions: name, opcode, shamt, funct */
 static const char *TABLE[7][4] = {
 
     {
@@ -31,7 +31,7 @@ static const char *TABLE[7][4] = {
     }
 };
 
-/* each instruction's row in TABLE */
+/* the row of each instruction in TABLE */
 #define DADDIU 0
 #define LD 1
 #define SD 2
@@ -43,16 +43,16 @@ static const char *TABLE[7][4] = {
 static char **line_text;
 static char **line_info;
 static char **code_lines;
-static char **data_lines;              /* the .data lines: variables and texts, in memory order */
+static char **data_lines;
 static int line_count = 0;
 static int code_count = 0;
 static int data_count = 0;
 
-static int next_register = 1;          /* one counter for the whole program: it only goes up */
-static int highest_register = 0;       /* the highest register used on this line */
-static int next_address = 0;           /* the next free address in .data */
-static int text_count = 0;             /* how many texts are in .data: str_1, str_2, ... */
-static const char *printed_text = NULL;   /* the text of ipakita "..." on this line, or NULL */
+static int next_register = 1;
+static int highest_register = 0;
+static int next_address = 0;
+static int text_count = 0;
+static const char *printed_text = NULL;
 
 static char **add_to_list(char **list, int count, char *text){
 
@@ -68,7 +68,7 @@ static void add_code_line(char *text){
     code_count++;
 }
 
-/* adds a line to .data; the next free address moves past its bytes */
+/* adds a line to .data and moves to the next free address */
 static void add_data_line(char *text, int bytes){
 
     data_lines = add_to_list(data_lines, data_count, text);
@@ -90,7 +90,7 @@ static void to_bits(int value, int width, char *bits){
     bits[width] = '\0';
 }
 
-/* converts the instruction bits to a number */
+/* turns the bits into a number, for the hex code */
 static unsigned int bits_to_number(const char *fields){
 
     unsigned int numbers = 0;
@@ -107,7 +107,7 @@ static void add_instruction(char *text, char type, const char *fields) {
 
     char *indented = malloc(strlen(text) + 9);
     char *info = malloc(strlen(text) + 60);
-    sprintf(indented, "        %s", text);   /* 8 spaces */
+    sprintf(indented, "        %s", text);
     sprintf(info, "0x%08X\t%c\t%s\t%s",
             bits_to_number(fields), type, fields, text);
 
@@ -118,7 +118,7 @@ static void add_instruction(char *text, char type, const char *fields) {
     line_count++;
 }
 
-/* creates an I-type instruction: LD and SD use a label, DADDIU uses a number */
+/* makes an I-type instruction: LD and SD use a label, DADDIU uses a number */
 static void add_i_type(int op, int rs, int rt, int immediate, const char *label){
 
     char *text = malloc(strlen(label) + 40);
@@ -126,7 +126,7 @@ static void add_i_type(int op, int rs, int rt, int immediate, const char *label)
     if(op == LD || op == SD)
         sprintf(text, "%s R%d, %s(R0)", TABLE[op][0], rt, label);
     else
-        sprintf(text, "%s R%d, R%d, #%d", TABLE[op][0], rt, rs, immediate);
+        sprintf(text, "%s R%d, R%d, #%d", TABLE[op][0], rt, rs, immediate);   /* 0 is the name, 1 is the opcode */
 
     char rs_bits[6], rt_bits[6], immediate_bits[17], fields[40];
 
@@ -136,16 +136,16 @@ static void add_i_type(int op, int rs, int rt, int immediate, const char *label)
     sprintf(fields, "%s %s %s %s", TABLE[op][1], rs_bits, rt_bits, immediate_bits);
     add_instruction(text, 'I', fields);
 
-    if (rt > highest_register)   /* for the R31 limit; rt can also be an old variable's register */
+    if (rt > highest_register)
         highest_register = rt;
 }
 
-/* creates an R-type instruction */
+/* makes an R-type instruction */
 static void add_r_type(int op, int rd, int rs, int rt){
 
     char *text = malloc(40);
 
-    sprintf(text, "%s R%d, R%d, R%d", TABLE[op][0], rd, rs, rt);
+    sprintf(text, "%s R%d, R%d, R%d", TABLE[op][1], rd, rs, rt);
 
     char rs_bits[6], rt_bits[6], rd_bits[6], fields[40];
 
@@ -157,11 +157,11 @@ static void add_r_type(int op, int rd, int rs, int rt){
             TABLE[op][2], TABLE[op][3]);
     add_instruction(text, 'R', fields);
 
-    if (rd > highest_register)   /* for the R31 limit; rd is always newer than rs and rt */
+    if (rd > highest_register)
         highest_register = rd;
 }
 
-/* gets the next new register; a register is never given back or used for another value */
+/* gets the next free register */
 static int take_register(void) {
 
     int reg = next_register;
@@ -170,7 +170,7 @@ static int take_register(void) {
     return reg;
 }
 
-/* loads a number into a new register; the lexer allows at most 32767, so DADDIU can always hold it */
+/* loads a number into a new register */
 int gen_load_number(int n) {
 
     int reg = take_register();
@@ -180,7 +180,7 @@ int gen_load_number(int n) {
     return reg;
 }
 
-/* puts a new variable in .data and returns its address */
+/* adds a variable to .data and returns its address */
 int gen_add_variable(const char *name) {
 
     int address = next_address;
@@ -192,13 +192,13 @@ int gen_add_variable(const char *name) {
     return address;
 }
 
-/* ipakita x: loads the variable from memory into its own register */
+/* for ipakita x: loads x from memory */
 void gen_load_variable(int reg, const char *name, int address) {
 
     add_i_type(LD, 0, reg, address, name);
 }
 
-/* answer = a op b: the answer goes into a new register, so a and b keep their values */
+/* the answer goes in a new register, so a and b do not change */
 int gen_arith(char op, int a, int b) {
 
     int answer = take_register();
@@ -215,13 +215,13 @@ int gen_arith(char op, int a, int b) {
     return answer;
 }
 
-/* stores the value in a register into a variable in memory */
+/* saves a register's value to a variable in memory */
 void gen_store(int reg, const char *name, int address) {
 
     add_i_type(SD, 0, reg, address, name);
 }
 
-/* ipakita "text": loads the text's first 8 bytes into a new register; gen_end_line puts the text in .data */
+/* for ipakita "text": loads its first 8 letters; gen_end_line adds the text to .data later */
 void gen_load_text(const char *text) {
 
     char label[20];
@@ -231,22 +231,21 @@ void gen_load_text(const char *text) {
     printed_text = text;
 }
 
-/* checks if EduMIPS64's .asciiz would change this text (then it is stored as numbers) */
+/* checks if .asciiz would break this text, so we save it as numbers instead */
 static int needs_numbers(const char *text) {
 
-    if (text[0] == '\0')                  /* an empty text gets no memory */
+    if (text[0] == '\0')
         return 1;
-    if (strpbrk(text, ";%\\\t") != NULL)   /* ; starts a comment, % is an error, \ and tab change */
+    if (strpbrk(text, ";%\\\t") != NULL)
         return 1;
-    if (strstr(text, "  ") != NULL)       /* two spaces become one */
+    if (strstr(text, "  ") != NULL)
         return 1;
-    if (strstr(text, " ,") != NULL || strstr(text, ", ") != NULL)   /* the space is deleted */
-        return 1;
+
 
     return 0;
 }
 
-/* puts a text in .data, in whole 8-byte cells with room for the ending zero */
+/* adds a text to .data in blocks of 8 bytes, with space for the ending 0 */
 static void add_text(const char *text) {
 
     int length = strlen(text);
@@ -256,10 +255,17 @@ static void add_text(const char *text) {
     text_count++;
     if (needs_numbers(text) == 0) {
         sprintf(line, "        str_%d: .asciiz \"%s\"", text_count, text);
+
+
+        for (int i = 0; text[i] != '\0'; i++) {
+            if (text[i] == ' ' && (text[i + 1] == ',' || (i > 0 && text[i - 1] == ',')))
+                length--;
+        }
+        cells = length / 8 + 1;
     } else {
         int used = sprintf(line, "        str_%d: .word64", text_count);
 
-        /* each number holds 8 letters; the first letter is the lowest byte (little-endian) */
+
         for (int i = 0; i < cells; i++) {
             unsigned long long number = 0;
             for (int k = i * 8 + 7; k >= i * 8; k--) {
@@ -276,7 +282,7 @@ static void add_text(const char *text) {
     add_data_line(line, cells * 8);
 }
 
-/* moves the line's instructions into output.s, and prints them as INS lines in IDE mode */
+/* adds this line's instructions to output.s, and prints them for the IDE */
 static void keep_line_code(int line) {
 
     for (int i = 0; i < line_count; i++) {
@@ -285,11 +291,11 @@ static void keep_line_code(int line) {
     }
 }
 
-/* ends the current line; its registers stay taken, even if the line is not translated */
+/* ends a line and keeps its code if it has no error; used registers are not given back */
 void gen_end_line(int line, int had_error) {
 
     if (had_error == 0) {
-        if (printed_text != NULL)   /* no error, so its text goes in .data, even past R31 (like variables) */
+        if (printed_text != NULL)
             add_text(printed_text);
         if (highest_register > MAX_REGISTER) {
             char *comment = malloc(80);
@@ -305,14 +311,14 @@ void gen_end_line(int line, int had_error) {
     printed_text = NULL;
 }
 
-/* end of program: drops an unfinished last line; EduMIPS64 adds the ending instruction itself */
+/* end of program: removes the last line if it was not finished */
 void gen_end_program(int line) {
 
     line_count = 0;
 
 }
 
-/* prints the generated assembly code */
+/* prints output.s */
 void gen_print_output_s(void) {
 
     printf("ASM\t.data\n");
@@ -325,7 +331,7 @@ void gen_print_output_s(void) {
          printf("ASM\t%s\n", code_lines[i]);
 }
 
-/* converts a 32-bit integer to 8 bytes in little-endian order */
+/* shows a number as 8 bytes, lowest byte first (little-endian) */
 void little_endian_bytes(int value, char *out) {
 
     unsigned long long number = value;
@@ -335,4 +341,5 @@ void little_endian_bytes(int value, char *out) {
     }
 
     out[23] = '\0';
+
 }
