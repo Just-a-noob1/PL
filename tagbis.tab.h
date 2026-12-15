@@ -51,7 +51,7 @@ typedef struct {
     int is_char;   
     int n;         
     int reg;      
-    int var;       /* the variable's place in the table + 1, or 0 if it is not a variable */
+    int var;       
 } Value;
 
 #line 58 "tagbis.tab.h"
@@ -90,7 +90,7 @@ typedef struct {
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 160 "tagbis.y"
+#line 158 "tagbis.y"
  int num; char *str; char ch; Value val; 
 
 #line 97 "tagbis.tab.h"

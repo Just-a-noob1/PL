@@ -213,7 +213,7 @@ function showBinary(instructions, sourceLines) {
   const rows = [];
   let lastLine = 0;
   for (const instruction of instructions) {
-    let source = "";                                  // ← NEW (4 lines)
+    let source = ""; // ← NEW (4 lines)
     if (instruction.line !== lastLine)
       source = escapeHtml((sourceLines[instruction.line - 1] || "").trim());
     lastLine = instruction.line;

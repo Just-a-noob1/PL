@@ -150,7 +150,7 @@ int ide_mode = 0;
 #define MAX_VARS 256              
 char *var_name[MAX_VARS];
 Value var_value[MAX_VARS];
-int var_address[MAX_VARS];        /* the address of each variable */
+int var_address[MAX_VARS];         
 int var_count = 0;
 
 /* prints an error, but only the first one on each line */
@@ -161,7 +161,7 @@ static void report(const char *phase, const char *message) {
     error_line = line_no;
 }
 
-/* prints an error that has a variable's name in it */
+
 static void report_name(const char *format, const char *name) {
     char message[100];
     snprintf(message, sizeof message, format, name);
@@ -173,13 +173,12 @@ void lex_error(const char *message) {
     report("lexical", message);
 }
 
-/* prints one line of output (the IDE needs OUT before it) */
+
 static void print_output(const char *text) {
     if (ide_mode) printf("OUT\t");
     printf("%s\n", text);
 }
 
-/* prints a value if its line has no error */
 static void show(Value v) {
     char text[20];
     if (error_line == line_no) return;
@@ -190,18 +189,17 @@ static void show(Value v) {
     print_output(text);
 }
 
-/* the line is done, so tell codegen.c */
 static void finish_line(void) {
     gen_end_line(line_no, error_line == line_no);
 }
 
-/* makes a number value and loads it into a new register */
+
 static Value make_num(int n) {
     Value v = { 0, n, gen_load_number(n), 0 };
     return v;
 }
 
-/* same for a character, but it uses the character's code */
+
 static Value make_char(char c) {
     int code = (unsigned char)c;
     Value v = { 1, code, gen_load_number(code), 0 };
@@ -223,41 +221,41 @@ static Value lookup(const char *name) {
         return make_num(0);
     }
     Value v = var_value[i];
-    v.var = i + 1;   /* show needs to know which variable it is */
+    v.var = i + 1;   
     return v;
 }
 
 /* does + - * / and checks for errors */
 static Value arith(Value a, char op, Value b) {
-    long long x = a.n, y = b.n, result = 0;   /* 64 bits, so we can check if the answer is too big */
-    a.reg = gen_arith(op, a.reg, b.reg);   /* new register for the answer */
-    a.var = 0;                             /* the answer is not a variable */
+    long long x = a.n, y = b.n, result = 0;   
+    a.reg = gen_arith(op, a.reg, b.reg);   
+    a.var = 0;                             
     if (a.is_char || b.is_char)   report("semantic", "Cannot do arithmetic with a character");
     else if (op == '/' && y == 0) report("execution", "Division by zero");
     else if (op == '+') result = x + y;
     else if (op == '-') result = x - y;
     else if (op == '*') result = x * y;
-    else                result = x / y;   /* no decimals: 7 / 2 = 3 */
+    else                result = x / y;   
     if (result < INT_MIN || result > INT_MAX) {
         report("execution", "Number too big");
         result = 0;
     }
-    a.is_char = 0;   /* the answer is a number */
+    a.is_char = 0;   
     a.n = result;
     return a;
 }
 
 /* himo: makes a new variable and saves its value */
 static void declare(char *name, Value v) {
-    if (error_line == line_no) return;   /* this line already has an error */
+    if (error_line == line_no) return;   
     if (find_var(name) >= 0) {
         report_name("%s already declared", name);
     } else if (var_count >= MAX_VARS) {
         report("semantic", "Too many variables");
     } else {
         var_name[var_count] = name;
-        var_value[var_count] = v;   /* the variable uses the register of its value */
-        var_address[var_count] = gen_add_variable(name);   /* the next free address */
+        var_value[var_count] = v;   
+        var_address[var_count] = gen_add_variable(name);   
         gen_store(v.reg, name, var_address[var_count]);
         var_count++;
     }
@@ -265,7 +263,7 @@ static void declare(char *name, Value v) {
 
 /* = changes a variable, but its type must stay the same */
 static void assign(char *name, Value v) {
-    if (error_line == line_no) return;   /* this line already has an error */
+    if (error_line == line_no) return;   
     int i = find_var(name);
     if (i < 0) {
         report_name("Undeclared variable %s", name);
@@ -279,7 +277,7 @@ static void assign(char *name, Value v) {
     }
 }
 
-#line 283 "tagbis.tab.c"
+#line 281 "tagbis.tab.c"
 
 #ifdef short
 # undef short
@@ -680,10 +678,10 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_uint8 yyrline[] =
 {
-       0,   172,   172,   175,   176,   177,   181,   182,   186,   187,
-     188,   192,   193,   194,   195,   199,   200,   204,   205,   209,
-     212,   213,   214,   218,   219,   220,   224,   225,   226,   230,
-     231,   232
+       0,   170,   170,   173,   174,   175,   179,   180,   184,   185,
+     186,   190,   191,   192,   193,   197,   198,   202,   203,   207,
+     210,   211,   212,   216,   217,   218,   222,   223,   224,   228,
+     229,   230
 };
 #endif
 
@@ -1283,127 +1281,127 @@ yyreduce:
   switch (yyn)
     {
   case 5: /* end_lines: error  */
-#line 177 "tagbis.y"
+#line 175 "tagbis.y"
                   { YYABORT; }
-#line 1289 "tagbis.tab.c"
+#line 1287 "tagbis.tab.c"
     break;
 
   case 8: /* line: statement NEWLINE  */
-#line 186 "tagbis.y"
+#line 184 "tagbis.y"
                            { finish_line(); }
-#line 1295 "tagbis.tab.c"
+#line 1293 "tagbis.tab.c"
     break;
 
   case 10: /* line: error NEWLINE  */
-#line 188 "tagbis.y"
+#line 186 "tagbis.y"
                            { yyerrok; gen_end_line(line_no, 1); }
-#line 1301 "tagbis.tab.c"
+#line 1299 "tagbis.tab.c"
     break;
 
   case 14: /* statement: expression  */
-#line 195 "tagbis.y"
+#line 193 "tagbis.y"
                            { show((yyvsp[0].val)); }
-#line 1307 "tagbis.tab.c"
+#line 1305 "tagbis.tab.c"
     break;
 
   case 15: /* var_declaration: HIMO ID ASSIGN expression  */
-#line 199 "tagbis.y"
+#line 197 "tagbis.y"
                                               { declare((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1313 "tagbis.tab.c"
+#line 1311 "tagbis.tab.c"
     break;
 
   case 16: /* var_declaration: HIMO ID ASSIGN CHAR_LIT  */
-#line 200 "tagbis.y"
+#line 198 "tagbis.y"
                                               { declare((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1319 "tagbis.tab.c"
+#line 1317 "tagbis.tab.c"
     break;
 
   case 17: /* assignment: ID ASSIGN expression  */
-#line 204 "tagbis.y"
+#line 202 "tagbis.y"
                                     { assign((yyvsp[-2].str), (yyvsp[0].val)); }
-#line 1325 "tagbis.tab.c"
+#line 1323 "tagbis.tab.c"
     break;
 
   case 18: /* assignment: ID ASSIGN CHAR_LIT  */
-#line 205 "tagbis.y"
+#line 203 "tagbis.y"
                                     { assign((yyvsp[-2].str), make_char((yyvsp[0].ch))); }
-#line 1331 "tagbis.tab.c"
+#line 1329 "tagbis.tab.c"
     break;
 
   case 20: /* print_value: STRING  */
-#line 212 "tagbis.y"
+#line 210 "tagbis.y"
                            { print_output((yyvsp[0].str)); gen_load_text((yyvsp[0].str)); }
-#line 1337 "tagbis.tab.c"
+#line 1335 "tagbis.tab.c"
     break;
 
   case 21: /* print_value: CHAR_LIT  */
-#line 213 "tagbis.y"
+#line 211 "tagbis.y"
                            { show(make_char((yyvsp[0].ch))); }
-#line 1343 "tagbis.tab.c"
+#line 1341 "tagbis.tab.c"
     break;
 
   case 22: /* print_value: expression  */
-#line 214 "tagbis.y"
+#line 212 "tagbis.y"
                            { show((yyvsp[0].val)); }
-#line 1349 "tagbis.tab.c"
+#line 1347 "tagbis.tab.c"
     break;
 
   case 23: /* expression: expression PLUS term  */
-#line 218 "tagbis.y"
+#line 216 "tagbis.y"
                                      { (yyval.val) = arith((yyvsp[-2].val), '+', (yyvsp[0].val)); }
-#line 1355 "tagbis.tab.c"
+#line 1353 "tagbis.tab.c"
     break;
 
   case 24: /* expression: expression MINUS term  */
-#line 219 "tagbis.y"
+#line 217 "tagbis.y"
                                      { (yyval.val) = arith((yyvsp[-2].val), '-', (yyvsp[0].val)); }
-#line 1361 "tagbis.tab.c"
+#line 1359 "tagbis.tab.c"
     break;
 
   case 25: /* expression: term  */
-#line 220 "tagbis.y"
+#line 218 "tagbis.y"
                                      { (yyval.val) = (yyvsp[0].val); }
-#line 1367 "tagbis.tab.c"
+#line 1365 "tagbis.tab.c"
     break;
 
   case 26: /* term: term MUL factor  */
-#line 224 "tagbis.y"
+#line 222 "tagbis.y"
                          { (yyval.val) = arith((yyvsp[-2].val), '*', (yyvsp[0].val)); }
-#line 1373 "tagbis.tab.c"
+#line 1371 "tagbis.tab.c"
     break;
 
   case 27: /* term: term DIV factor  */
-#line 225 "tagbis.y"
+#line 223 "tagbis.y"
                          { (yyval.val) = arith((yyvsp[-2].val), '/', (yyvsp[0].val)); }
-#line 1379 "tagbis.tab.c"
+#line 1377 "tagbis.tab.c"
     break;
 
   case 28: /* term: factor  */
-#line 226 "tagbis.y"
+#line 224 "tagbis.y"
                          { (yyval.val) = (yyvsp[0].val); }
-#line 1385 "tagbis.tab.c"
+#line 1383 "tagbis.tab.c"
     break;
 
   case 29: /* factor: NUM  */
-#line 230 "tagbis.y"
+#line 228 "tagbis.y"
                                     { (yyval.val) = make_num((yyvsp[0].num)); }
-#line 1391 "tagbis.tab.c"
+#line 1389 "tagbis.tab.c"
     break;
 
   case 30: /* factor: ID  */
-#line 231 "tagbis.y"
+#line 229 "tagbis.y"
                                     { (yyval.val) = lookup((yyvsp[0].str)); }
-#line 1397 "tagbis.tab.c"
+#line 1395 "tagbis.tab.c"
     break;
 
   case 31: /* factor: LPAREN expression RPAREN  */
-#line 232 "tagbis.y"
+#line 230 "tagbis.y"
                                     { (yyval.val) = (yyvsp[-1].val); }
-#line 1403 "tagbis.tab.c"
+#line 1401 "tagbis.tab.c"
     break;
 
 
-#line 1407 "tagbis.tab.c"
+#line 1405 "tagbis.tab.c"
 
       default: break;
     }
@@ -1596,7 +1594,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 235 "tagbis.y"
+#line 233 "tagbis.y"
 
 
 /* Bison calls this for a syntax error, and we print our own message */

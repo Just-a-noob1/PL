@@ -3,7 +3,7 @@ typedef struct {
     int is_char;   
     int n;         
     int reg;      
-    int var;       /* the variable's place in the table + 1, or 0 if it is not a variable */
+    int var;       
 } Value;
 }
 
@@ -24,7 +24,7 @@ int ide_mode = 0;
 #define MAX_VARS 256              
 char *var_name[MAX_VARS];
 Value var_value[MAX_VARS];
-int var_address[MAX_VARS];        /* the address of each variable */
+int var_address[MAX_VARS];         
 int var_count = 0;
 
 /* prints an error, but only the first one on each line */
@@ -35,7 +35,7 @@ static void report(const char *phase, const char *message) {
     error_line = line_no;
 }
 
-/* prints an error that has a variable's name in it */
+
 static void report_name(const char *format, const char *name) {
     char message[100];
     snprintf(message, sizeof message, format, name);
@@ -47,13 +47,12 @@ void lex_error(const char *message) {
     report("lexical", message);
 }
 
-/* prints one line of output (the IDE needs OUT before it) */
+
 static void print_output(const char *text) {
     if (ide_mode) printf("OUT\t");
     printf("%s\n", text);
 }
 
-/* prints a value if its line has no error */
 static void show(Value v) {
     char text[20];
     if (error_line == line_no) return;
@@ -64,18 +63,17 @@ static void show(Value v) {
     print_output(text);
 }
 
-/* the line is done, so tell codegen.c */
 static void finish_line(void) {
     gen_end_line(line_no, error_line == line_no);
 }
 
-/* makes a number value and loads it into a new register */
+
 static Value make_num(int n) {
     Value v = { 0, n, gen_load_number(n), 0 };
     return v;
 }
 
-/* same for a character, but it uses the character's code */
+
 static Value make_char(char c) {
     int code = (unsigned char)c;
     Value v = { 1, code, gen_load_number(code), 0 };
@@ -97,41 +95,41 @@ static Value lookup(const char *name) {
         return make_num(0);
     }
     Value v = var_value[i];
-    v.var = i + 1;   /* show needs to know which variable it is */
+    v.var = i + 1;   
     return v;
 }
 
 /* does + - * / and checks for errors */
 static Value arith(Value a, char op, Value b) {
-    long long x = a.n, y = b.n, result = 0;   /* 64 bits, so we can check if the answer is too big */
-    a.reg = gen_arith(op, a.reg, b.reg);   /* new register for the answer */
-    a.var = 0;                             /* the answer is not a variable */
+    long long x = a.n, y = b.n, result = 0;   
+    a.reg = gen_arith(op, a.reg, b.reg);   
+    a.var = 0;                             
     if (a.is_char || b.is_char)   report("semantic", "Cannot do arithmetic with a character");
     else if (op == '/' && y == 0) report("execution", "Division by zero");
     else if (op == '+') result = x + y;
     else if (op == '-') result = x - y;
     else if (op == '*') result = x * y;
-    else                result = x / y;   /* no decimals: 7 / 2 = 3 */
+    else                result = x / y;   
     if (result < INT_MIN || result > INT_MAX) {
         report("execution", "Number too big");
         result = 0;
     }
-    a.is_char = 0;   /* the answer is a number */
+    a.is_char = 0;   
     a.n = result;
     return a;
 }
 
 /* himo: makes a new variable and saves its value */
 static void declare(char *name, Value v) {
-    if (error_line == line_no) return;   /* this line already has an error */
+    if (error_line == line_no) return;   
     if (find_var(name) >= 0) {
         report_name("%s already declared", name);
     } else if (var_count >= MAX_VARS) {
         report("semantic", "Too many variables");
     } else {
         var_name[var_count] = name;
-        var_value[var_count] = v;   /* the variable uses the register of its value */
-        var_address[var_count] = gen_add_variable(name);   /* the next free address */
+        var_value[var_count] = v;   
+        var_address[var_count] = gen_add_variable(name);   
         gen_store(v.reg, name, var_address[var_count]);
         var_count++;
     }
@@ -139,7 +137,7 @@ static void declare(char *name, Value v) {
 
 /* = changes a variable, but its type must stay the same */
 static void assign(char *name, Value v) {
-    if (error_line == line_no) return;   /* this line already has an error */
+    if (error_line == line_no) return;   
     int i = find_var(name);
     if (i < 0) {
         report_name("Undeclared variable %s", name);
@@ -154,7 +152,7 @@ static void assign(char *name, Value v) {
 }
 }
 
-%define lr.default-reduction consistent   /* check the next token first, so a line with a syntax error changes nothing */
+%define lr.default-reduction consistent   
 
 /* the kinds of value a token or rule can have */
 %union { int num; char *str; char ch; Value val; }
@@ -163,7 +161,7 @@ static void assign(char *name, Value v) {
 %token <num> NUM
 %token <str> ID STRING
 %token <ch>  CHAR_LIT
-%token BAD                        /* bad input, the lexer already printed the error */
+%token BAD                        
 %type  <val> expression term factor
 
 %%
@@ -174,7 +172,7 @@ program : SUGOD NEWLINE body TAPOS end_lines ;
 /* <end_lines> -> <newline> <end_lines> | empty   (blank lines allowed after tapos) */
 end_lines : NEWLINE end_lines
           | /* empty */
-          | error { YYABORT; }   /* there is code after tapos, so stop */
+          | error { YYABORT; }   
           ;
 
 /* <body> -> <line> <body> | empty */
@@ -185,14 +183,14 @@ body : line body
 /* <line> -> <statement> <newline> | <newline> */
 line : statement NEWLINE   { finish_line(); }
      | NEWLINE
-     | error NEWLINE       { yyerrok; gen_end_line(line_no, 1); }   /* skip the bad line */
+     | error NEWLINE       { yyerrok; gen_end_line(line_no, 1); }   
      ;
 
 /* <statement> -> <var_declaration> | <assignment> | <print_statement> | <expression> */
 statement : var_declaration
           | assignment
           | print_statement
-          | expression     { show($1); }   /* a line with only an expression is printed too */
+          | expression     { show($1); }   
           ;
 
 /* <var_declaration> -> himo <identifier> = <expression> | himo <identifier> = <character_literal> */
@@ -209,7 +207,7 @@ assignment : ID ASSIGN expression   { assign($1, $3); }
 print_statement : IPAKITA print_value ;
 
 /* <print_value> -> <string_literal> | <character_literal> | <expression> */
-print_value : STRING       { print_output($1); gen_load_text($1); }   /* the lexer already removed the quotes */
+print_value : STRING       { print_output($1); gen_load_text($1); }  
             | CHAR_LIT     { show(make_char($1)); }
             | expression   { show($1); }
             ;
